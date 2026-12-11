@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Allocator Unit Tests (Complete Suite)</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 920px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+      color: #1f2937;
+    }
+    h1 {
+      margin-bottom: 0.25rem;
+    }
+    .summary {
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      margin: 1rem 0 1.5rem;
+    }
+    .summary.pass {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .summary.fail {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid #e5e7eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    li.pass::before {
+      content: "PASS  ";
+      color: #15803d;
+      font-weight: 700;
+    }
+    li.fail {
+      background: #fef2f2;
+      color: #991b1b;
+    }
+    li.fail::before {
+      content: "FAIL  ";
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <h1>Allocator Test Suite — Complete</h1>
+  <p>Tests all <code>Allocator</code> methods: <code>create</code>, <code>allocate</code>, <code>free</code>, <code>request</code>, <code>admitWaiting</code>, <code>compact</code>, <code>stats</code>, <code>randomWorkload</code>, and <code>run</code>.</p>
+
+  <div id="summary" class="summary">Running tests...</div>
+  <ul id="results"></ul>
+
+  <!-- Plain scripts only (no type="module") so tests work directly over file:// -->
+  <script src="../js/allocator.js"></script>
+  <script src="allocator.test.js"></script>
+</body>
+</html>
