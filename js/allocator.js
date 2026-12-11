@@ -1,5 +1,5 @@
 /**
- * Pure dynamic storage-allocation logic (Complete: create, allocate, free, request,
+ * Pure dynamic storage-allocation logic (create, allocate, free, request,
  * admitWaiting, compact, stats, randomWorkload, run).
  * Defines one global object: Allocator.
  * Every function is pure: it never mutates input state and never touches the DOM.
@@ -429,7 +429,8 @@ const Allocator = (function () {
 
   /**
    * Frees an allocated user process by PID and merges it with any adjacent free holes.
-   * Does not automatically admit waiting processes (main.js or run() calls admitWaiting).
+   * Does not remove waiting processes from waitQueue (returns NO_SUCH_PROCESS if not in memory)
+   * and does not automatically admit waiting processes (main.js or run() calls admitWaiting).
    *
    * @param {object} state - Current simulation state.
    * @param {string} pid - Process identifier to free.
@@ -672,7 +673,8 @@ const Allocator = (function () {
   /**
    * Generates a repeatable sequence of request and free operations from a seed.
    * Uses the Park-Miller LCG specified in DESIGN.md: s = s * 16807 % 2147483647.
-   * Only emits free operations for PIDs that were previously requested and not yet freed.
+   * Generates free operations for previously requested PIDs that have not already
+   * received a free operation.
    *
    * @param {number} seed - Positive integer seed for deterministic generation.
    * @param {number} count - Total number of workload operations to generate.
@@ -699,7 +701,7 @@ const Allocator = (function () {
     let nextPidNumber = 1;
 
     for (let i = 0; i < totalOps; i++) {
-      // Emit a free operation ~35% of the time when at least one generated PID is active
+      // Emit a free operation ~35% of the time when at least one requested PID has not yet been freed
       const shouldFree = activePids.length > 0 && (nextRand() % 100) < 35;
 
       if (shouldFree) {
@@ -720,12 +722,13 @@ const Allocator = (function () {
   /**
    * Replays an identical workload against a starting state under the specified algorithm.
    * Requests use Allocator.request(); successful frees also run Allocator.admitWaiting().
+   * Each recorded step includes an independent state snapshot for Comparison Mode visualization.
    * Never mutates the input state or workload.
    *
    * @param {object} state - Initial simulation state.
    * @param {Array<object>} workload - Array of request/free operations.
    * @param {string} algorithm - Allocation strategy ('first' | 'best' | 'next' | 'worst').
-   * @returns {{ finalState: object, steps: Array<{ op: string, pid: string, outcome: string, stats: object }> }}
+   * @returns {{ finalState: object, steps: Array<{ op: string, pid: string, outcome: string, state: object, stats: object }> }}
    */
   function run(state, workload, algorithm) {
     let currentState = cloneState(state);
@@ -741,6 +744,7 @@ const Allocator = (function () {
           op: 'request',
           pid: item.pid,
           outcome: reqRes.outcome,
+          state: cloneState(currentState),
           stats: stats(currentState),
         });
       } else if (item.op === 'free') {
@@ -754,6 +758,7 @@ const Allocator = (function () {
             op: 'free',
             pid: item.pid,
             outcome: 'FREED',
+            state: cloneState(currentState),
             stats: stats(currentState),
           });
         } else {
@@ -762,6 +767,7 @@ const Allocator = (function () {
             op: 'free',
             pid: item.pid,
             outcome: freeRes.reason || 'NO_SUCH_PROCESS',
+            state: cloneState(currentState),
             stats: stats(currentState),
           });
         }
