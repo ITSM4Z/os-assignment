@@ -88,12 +88,18 @@ const Allocator = {
   // Comparison mode (decision 3)
   randomWorkload(seed, count, maxSize),  // -> [{ op: 'request', pid, size } | { op: 'free', pid }]
                                          //    same seed -> same workload, so all 4 algorithms get identical input
-  run(state, workload, algorithm),       // replays a workload; frees also run admitWaiting
-                                         // -> { finalState, steps: [{ op, pid, outcome, stats }] }
+  run(state, workload, algorithm),       // replays a workload; successful frees also run admitWaiting
+                                         // -> { finalState, steps: [{ op, pid, outcome, state, stats }] }
+                                         // Each step contains an independent state snapshot
+                                         // after the operation and any waiting-process admissions.
 };
 ```
 
-`randomWorkload` uses a seeded generator (`s = s * 16807 % 2147483647`) so it stays pure and repeatable. Only free a pid that is currently allocated.
+`randomWorkload` uses a seeded generator (`s = s * 16807 % 2147483647`) so it stays pure and repeatable. It generates `free` operations only for previously requested PIDs that have not already received a `free` operation.
+
+During `run()` replay, if a PID is queued or otherwise not currently allocated under a given algorithm, `free()` returns `NO_SUCH_PROCESS` without changing the memory layout or removing the process from the wait queue.
+
+Each step returned by `run()` contains an independent snapshot of the memory state after the operation and any waiting-process admissions. These snapshots allow the UI to display the memory maps step by step in Comparison Mode without recalculating allocations. Snapshots must not share mutable references with each other or with `finalState`.
 
 The UI never computes an allocation itself. It animates `trace` one entry at a time, then draws the returned `state`.
 
