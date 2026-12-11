@@ -879,7 +879,7 @@
   });
 
   // =========================================================================
-  // 3. Final Stage Tests: randomWorkload() & run()
+  // 3. Final Stage Tests: randomWorkload() & run() (Preserved + Approved Updates)
   // =========================================================================
 
   test('randomWorkload() is deterministic for the same seed and parameters', function () {
@@ -895,7 +895,7 @@
     assert(w1.length === 25, 'workload length should match count');
   });
 
-  test('randomWorkload() generates valid operations and only frees currently allocated PIDs', function () {
+  test('randomWorkload() generates valid operations and only frees previously requested PIDs once', function () {
     const workload = Allocator.randomWorkload(7, 40, 25);
     const livePids = new Set();
     const seenPids = new Set();
@@ -916,7 +916,7 @@
       } else if (entry.op === 'free') {
         assert(
           livePids.has(entry.pid),
-          'step ' + idx + ': free(' + entry.pid + ') must only target an active PID'
+          'step ' + idx + ': free(' + entry.pid + ') must target a previously requested unfreed PID'
         );
         livePids.delete(entry.pid);
       } else {
@@ -942,13 +942,13 @@
         assert(step.op === workload[idx].op, algo + ' step ' + idx + ': op mismatch');
         assert(step.pid === workload[idx].pid, algo + ' step ' + idx + ': pid mismatch');
         assert(typeof step.outcome === 'string', algo + ' step ' + idx + ': outcome must be a string');
+        assertValidMemoryLayout(step.state, algo + ' step ' + idx + ' state snapshot');
         assert(
           step.stats.used + step.stats.free === baseState.totalSize,
           algo + ' step ' + idx + ': used + free must equal totalSize'
         );
       });
 
-      // Final step's stats must match Allocator.stats(result.finalState)
       assertDeepEqual(
         result.steps[result.steps.length - 1].stats,
         Allocator.stats(result.finalState),
@@ -956,43 +956,60 @@
       );
     });
 
-    // Different strategies should produce divergent layouts or fragmentation outcomes on a 30-step workload
     const serializedFinals = new Set(algorithms.map((a) => JSON.stringify(runs[a].finalState.blocks)));
     assert(serializedFinals.size > 1, 'algorithms should diverge on a non-trivial 30-step workload');
   });
 
-  test('run() triggers admitWaiting() on free and computes accurate step-by-step stats', function () {
-    // Memory: 50K total, 10K OS -> 40K user space
+  test('run() triggers admitWaiting() on free and records accurate step-by-step state snapshots and stats', function () {
     const initial = Allocator.create(50, 10, 1);
     const workload = [
-      { op: 'request', pid: 'P1', size: 25 }, // Allocates 10..35 (15K free)
-      { op: 'request', pid: 'P2', size: 20 }, // Needs 20K > 15K -> QUEUED (failedCount = 1)
-      { op: 'free',    pid: 'P1' },           // Frees 10..35 -> merges to 40K -> admitWaiting admits P2 at 10..30!
+      { op: 'request', pid: 'P1', size: 25 },
+      { op: 'request', pid: 'P2', size: 20 },
+      { op: 'free',    pid: 'P1' },
     ];
 
     const res = Allocator.run(initial, workload, 'first');
 
     assert(res.steps.length === 3, 'should record 3 steps');
+
+    // Step 0 snapshot: P1 allocated at 10..35, 15K hole at 35..50
     assert(res.steps[0].outcome === 'ALLOCATED', 'step 0: P1 allocated');
+    assertDeepEqual(
+      res.steps[0].state.blocks,
+      [
+        { start: 0,  size: 10, pid: 'OS', requested: 10 },
+        { start: 10, size: 25, pid: 'P1', requested: 25 },
+        { start: 35, size: 15, pid: null },
+      ],
+      'step 0 snapshot blocks'
+    );
+    assertDeepEqual(res.steps[0].state.waitQueue, [], 'step 0 snapshot waitQueue');
+
+    // Step 1 snapshot: P2 queued, P1 still in memory
     assert(res.steps[1].outcome === 'QUEUED', 'step 1: P2 queued');
     assert(res.steps[1].stats.queueLength === 1 && res.steps[1].stats.failedCount === 1, 'step 1 stats');
+    assertDeepEqual(res.steps[1].state.waitQueue, [{ pid: 'P2', size: 20 }], 'step 1 snapshot waitQueue');
+    assert(res.steps[1].state.blocks.some((b) => b.pid === 'P1'), 'step 1 snapshot still has P1');
 
+    // Step 2 snapshot: P1 freed AND P2 admitted from waitQueue into 10..30
     assert(res.steps[2].outcome === 'FREED', 'step 2: P1 freed');
     assert(res.steps[2].stats.queueLength === 0, 'step 2: P2 admitted from waitQueue');
     assert(res.steps[2].stats.processCount === 1, 'step 2: P2 is now active in memory');
     assert(res.steps[2].stats.used === 30 && res.steps[2].stats.free === 20, 'step 2: 30K used, 20K free');
     assert(res.steps[2].stats.externalFragPct === 0, 'step 2: single 20K hole -> 0% external frag');
-
-    assertValidMemoryLayout(res.finalState, 'after free + admitWaiting');
+    assertDeepEqual(res.steps[2].state.waitQueue, [], 'step 2 snapshot waitQueue is empty');
     assertDeepEqual(
-      res.finalState.blocks,
+      res.steps[2].state.blocks,
       [
         { start: 0,  size: 10, pid: 'OS', requested: 10 },
         { start: 10, size: 20, pid: 'P2', requested: 20 },
         { start: 30, size: 20, pid: null },
       ],
-      'final blocks after P1 freed and P2 admitted'
+      'step 2 snapshot blocks after P1 freed and P2 admitted'
     );
+
+    assertValidMemoryLayout(res.finalState, 'after free + admitWaiting');
+    assertDeepEqual(res.steps[2].state, res.finalState, 'final step snapshot matches finalState');
   });
 
   test('run() handles empty workload cleanly', function () {
@@ -1018,6 +1035,142 @@
 
     assert(JSON.stringify(initial) === stateSnapshot, 'initial state was mutated by run()');
     assert(JSON.stringify(workload) === workloadSnapshot, 'workload array was mutated by run()');
+  });
+
+  // =========================================================================
+  // 4. Approved Comparison-Mode Snapshot & NO_SUCH_PROCESS Tests
+  // =========================================================================
+
+  test('run() step state snapshots are completely independent from each other and from finalState', function () {
+    const initial = Allocator.create(80, 10, 1);
+    const workload = [
+      { op: 'request', pid: 'P1', size: 20 },
+      { op: 'request', pid: 'P2', size: 25 },
+      { op: 'request', pid: 'P3', size: 40 }, // Queued (40K > 25K free)
+      { op: 'free',    pid: 'P1' },
+    ];
+
+    const res = Allocator.run(initial, workload, 'next');
+    assert(res.steps.length === 4, 'expected 4 steps');
+
+    // Distinct references across every step and finalState
+    for (let i = 0; i < res.steps.length; i++) {
+      assert(res.steps[i].state !== initial, 'step ' + i + ' state must not alias initial state');
+      assert(res.steps[i].state !== res.finalState, 'step ' + i + ' state must not alias finalState');
+      assert(res.steps[i].state.blocks !== res.finalState.blocks, 'step ' + i + ' blocks must not alias finalState');
+      assert(
+        res.steps[i].state.waitQueue !== res.finalState.waitQueue,
+        'step ' + i + ' waitQueue must not alias finalState'
+      );
+
+      for (let j = i + 1; j < res.steps.length; j++) {
+        assert(res.steps[i].state !== res.steps[j].state, 'step ' + i + ' and step ' + j + ' states must be distinct');
+        assert(
+          res.steps[i].state.blocks !== res.steps[j].state.blocks,
+          'step ' + i + ' and step ' + j + ' blocks must be distinct'
+        );
+        assert(
+          res.steps[i].state.waitQueue !== res.steps[j].state.waitQueue,
+          'step ' + i + ' and step ' + j + ' waitQueues must be distinct'
+        );
+      }
+    }
+
+    // Mutating step 1's snapshot must not corrupt step 0, step 2, or finalState
+    const step0Before = JSON.stringify(res.steps[0].state);
+    const step2Before = JSON.stringify(res.steps[2].state);
+    const finalBefore = JSON.stringify(res.finalState);
+
+    res.steps[1].state.blocks[0].size = 999;
+    res.steps[1].state.waitQueue.push({ pid: 'MUTATED', size: 1 });
+
+    assert(JSON.stringify(res.steps[0].state) === step0Before, 'step 0 snapshot was affected by mutating step 1');
+    assert(JSON.stringify(res.steps[2].state) === step2Before, 'step 2 snapshot was affected by mutating step 1');
+    assert(JSON.stringify(res.finalState) === finalBefore, 'finalState was affected by mutating step 1');
+  });
+
+  test('run() records accurate snapshots when freeing a process admits multiple queued processes in FIFO order', function () {
+    // 50K total, 10K OS -> 40K user memory
+    const initial = Allocator.create(50, 10, 1);
+    const workload = [
+      { op: 'request', pid: 'P1', size: 30 }, // Allocates 10..40 (10K hole at 40..50)
+      { op: 'request', pid: 'P2', size: 15 }, // Queued (15K > 10K)
+      { op: 'request', pid: 'P3', size: 10 }, // Queued behind P2 (strict FIFO)
+      { op: 'free',    pid: 'P1' },           // Frees 10..40 -> 40K hole -> admits both P2 (10..25) and P3 (25..35)
+    ];
+
+    const res = Allocator.run(initial, workload, 'first');
+
+    // Before free (step 2): P1 still holds 10..40, both P2 and P3 are in waitQueue
+    assertDeepEqual(
+      res.steps[2].state.waitQueue,
+      [
+        { pid: 'P2', size: 15 },
+        { pid: 'P3', size: 10 },
+      ],
+      'step 2 snapshot has both P2 and P3 queued'
+    );
+
+    // After free (step 3): P1 is gone, P2 and P3 are admitted, waitQueue is empty, 15K hole remains at 35..50
+    assert(res.steps[3].outcome === 'FREED', 'step 3 outcome is FREED');
+    assertDeepEqual(res.steps[3].state.waitQueue, [], 'step 3 snapshot waitQueue is empty');
+    assertDeepEqual(
+      res.steps[3].state.blocks,
+      [
+        { start: 0,  size: 10, pid: 'OS', requested: 10 },
+        { start: 10, size: 15, pid: 'P2', requested: 15 },
+        { start: 25, size: 10, pid: 'P3', requested: 10 },
+        { start: 35, size: 15, pid: null },
+      ],
+      'step 3 snapshot reflects both admitted processes'
+    );
+    assert(res.steps[3].state.nextFitCursor === 35, 'step 3 snapshot cursor updated to end of P3 (35)');
+  });
+
+  test('run() returns NO_SUCH_PROCESS without removing queued processes when algorithms diverge', function () {
+    // 60K total, 10K OS -> 50K user memory
+    const initial = Allocator.create(60, 10, 1);
+    const workload = [
+      { op: 'request', pid: 'P1', size: 20 }, // 10..30
+      { op: 'request', pid: 'P2', size: 15 }, // 30..45
+      { op: 'free',    pid: 'P1' },           // Holes: 10..30 (20K) and 45..60 (15K)
+      { op: 'request', pid: 'P3', size: 10 }, // First-fit -> 10..20 (holes 10K, 15K); Best-fit -> 45..55 (holes 20K, 5K)
+      { op: 'request', pid: 'P4', size: 18 }, // First-fit -> QUEUED; Best-fit -> ALLOCATED at 10..28
+      { op: 'free',    pid: 'P4' },           // First-fit -> NO_SUCH_PROCESS (stays queued); Best-fit -> FREED
+    ];
+
+    const firstRun = Allocator.run(initial, workload, 'first');
+    const bestRun = Allocator.run(initial, workload, 'best');
+
+    // Under First-fit, P4 is in waitQueue, so free('P4') returns NO_SUCH_PROCESS and leaves P4 queued
+    assert(firstRun.steps[4].outcome === 'QUEUED', 'first-fit: P4 was queued at step 4');
+    assert(firstRun.steps[5].outcome === 'NO_SUCH_PROCESS', 'first-fit: free P4 returns NO_SUCH_PROCESS');
+    assertDeepEqual(
+      firstRun.steps[5].state.waitQueue,
+      [{ pid: 'P4', size: 18 }],
+      'first-fit: P4 remains in waitQueue after NO_SUCH_PROCESS'
+    );
+    assertDeepEqual(
+      firstRun.steps[5].state.blocks,
+      firstRun.steps[4].state.blocks,
+      'first-fit: memory blocks unchanged after NO_SUCH_PROCESS'
+    );
+
+    // Under Best-fit, P4 was allocated at step 4, so free('P4') succeeds and merges into 20K hole
+    assert(bestRun.steps[4].outcome === 'ALLOCATED', 'best-fit: P4 was allocated at step 4');
+    assert(bestRun.steps[5].outcome === 'FREED', 'best-fit: free P4 returns FREED');
+    assertDeepEqual(bestRun.steps[5].state.waitQueue, [], 'best-fit: waitQueue remains empty');
+    assertDeepEqual(
+      bestRun.steps[5].state.blocks,
+      [
+        { start: 0,  size: 10, pid: 'OS', requested: 10 },
+        { start: 10, size: 20, pid: null },
+        { start: 30, size: 15, pid: 'P2', requested: 15 },
+        { start: 45, size: 10, pid: 'P3', requested: 10 },
+        { start: 55, size: 5,  pid: null },
+      ],
+      'best-fit: P4 freed and merged into 20K hole at 10..30'
+    );
   });
 
   // Update summary banner
