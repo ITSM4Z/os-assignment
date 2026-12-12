@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamic Storage-Allocation Simulator</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="page-header">
+    <h1>Dynamic Storage-Allocation Simulator</h1>
+    <p>Contiguous memory allocation with First-fit, Next-fit, Best-fit and Worst-fit (Operating System Concepts, ch. 9, slides 9.14–9.21).
+      Request and free processes, watch each search step by step, and compare the four algorithms on the same workload.</p>
+    <nav class="tabs" aria-label="Mode">
+      <button type="button" class="tab tab--active" data-tab="single">Simulator</button>
+      <button type="button" class="tab" data-tab="compare">Compare algorithms</button>
+    </nav>
+  </header>
+
+  <!-- ============ Single-algorithm simulator ============ -->
+  <main id="tab-single" class="layout">
+    <aside class="controls">
+      <section class="panel">
+        <h2>1. Memory</h2>
+        <div class="field-row">
+          <label>Total (K) <input id="total-size" type="number" min="1" step="1" value="135" /></label>
+          <label>OS (K) <input id="os-size" type="number" min="0" step="1" value="10" /></label>
+          <label>Unit (K) <input id="unit-size" type="number" min="1" step="1" value="1" /></label>
+        </div>
+        <p class="hint">Unit &gt; 1 rounds every request up, which creates internal fragmentation.</p>
+        <div class="button-row">
+          <button id="reset-btn" type="button">Reset memory</button>
+          <button id="example-btn" type="button" class="secondary-btn">Load slide 9.18 example</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. Request a process</h2>
+        <div class="field-row">
+          <label>Process ID <input id="pid-input" type="text" maxlength="8" value="P6" /></label>
+          <label>Size (K) <input id="size-input" type="number" min="1" step="1" value="14" /></label>
+        </div>
+        <label class="block-label-field">Algorithm
+          <select id="algorithm-select">
+            <option value="first">First-fit</option>
+            <option value="next">Next-fit</option>
+            <option value="best">Best-fit</option>
+            <option value="worst">Worst-fit</option>
+          </select>
+        </label>
+        <p id="algorithm-hint" class="hint"></p>
+        <label class="check"><input id="step-mode" type="checkbox" checked /> Step mode (walk through the search)</label>
+        <div class="button-row">
+          <button id="request-btn" type="button">Request</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>3. Free / compact</h2>
+        <label class="block-label-field">Process
+          <select id="free-select"></select>
+        </label>
+        <p class="hint">Or click a process in the memory map.</p>
+        <div class="button-row">
+          <button id="free-btn" type="button">Free</button>
+          <button id="compact-btn" type="button" class="secondary-btn">Compact</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>4. Random workload</h2>
+        <div class="field-row">
+          <label>Seed <input id="rw-seed" type="number" min="1" step="1" value="7" /></label>
+          <label>Ops <input id="rw-count" type="number" min="1" max="500" step="1" value="30" /></label>
+          <label>Max (K) <input id="rw-max" type="number" min="1" step="1" value="30" /></label>
+        </div>
+        <p class="hint">Resets memory, then replays random requests and frees with the selected algorithm.</p>
+        <div class="button-row">
+          <button id="random-btn" type="button" class="secondary-btn">Run random workload</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="map-area">
+      <h2>Memory map</h2>
+      <div id="memory-map" class="map-holder"></div>
+      <p class="legend">
+        <span class="swatch swatch--os"></span>OS
+        <span class="swatch swatch--process"></span>Process
+        <span class="swatch swatch--hole"></span>Hole
+        <span class="swatch swatch--inspected"></span>Too small
+        <span class="swatch swatch--candidate"></span>Fits
+        <span class="swatch swatch--chosen"></span>Chosen
+      </p>
+    </section>
+
+    <section class="info-area">
+      <section id="step-panel" class="panel step-panel" hidden>
+        <h2 id="step-title">Search step-through</h2>
+        <div id="step-status" class="step-status" aria-live="polite"></div>
+        <div class="button-row">
+          <button id="next-step-btn" type="button">Next step</button>
+          <button id="skip-step-btn" type="button" class="secondary-btn">Skip to result</button>
+        </div>
+        <ol id="trace-list" class="trace-list"></ol>
+      </section>
+
+      <section class="panel">
+        <h2>Statistics</h2>
+        <dl id="stats" class="stats"></dl>
+      </section>
+
+      <div class="two-col">
+        <section class="panel">
+          <h2>Holes</h2>
+          <table class="data-table">
+            <thead><tr><th>Start</th><th>Size</th><th>End</th></tr></thead>
+            <tbody id="hole-table"></tbody>
+          </table>
+        </section>
+        <section class="panel">
+          <h2>Wait queue <small>(strict FIFO)</small></h2>
+          <ol id="wait-queue" class="queue-list"></ol>
+        </section>
+      </div>
+
+      <section class="panel">
+        <h2>Event log</h2>
+        <ul id="event-log" class="log-list" aria-live="polite"></ul>
+      </section>
+    </section>
+  </main>
+
+  <!-- ============ Comparison mode ============ -->
+  <main id="tab-compare" class="compare-layout" hidden>
+    <section class="panel">
+      <h2>Same workload, four algorithms</h2>
+      <p class="hint">Uses the memory size, OS size and unit from the Simulator tab. Every algorithm gets exactly the same list of requests and frees.</p>
+      <div class="field-row">
+        <label>Seed <input id="cmp-seed" type="number" min="1" step="1" value="42" /></label>
+        <label>Ops <input id="cmp-count" type="number" min="1" max="500" step="1" value="40" /></label>
+        <label>Max size (K) <input id="cmp-max" type="number" min="1" step="1" value="30" /></label>
+        <button id="cmp-run-btn" type="button">Run comparison</button>
+      </div>
+      <div class="button-row cmp-steps">
+        <button id="cmp-first-btn" type="button" class="secondary-btn" disabled>⏮ Start</button>
+        <button id="cmp-prev-btn" type="button" class="secondary-btn" disabled>◀ Prev</button>
+        <button id="cmp-play-btn" type="button" disabled>▶ Play</button>
+        <button id="cmp-next-btn" type="button" class="secondary-btn" disabled>Next ▶</button>
+        <button id="cmp-last-btn" type="button" class="secondary-btn" disabled>End ⏭</button>
+        <span id="cmp-step-label" class="cmp-step-label">Press "Run comparison".</span>
+      </div>
+    </section>
+
+    <section id="cmp-maps" class="compare-grid"></section>
+
+    <section class="panel">
+      <h2>Final results <small>(best value in each column is highlighted)</small></h2>
+      <table class="data-table compare-table">
+        <thead>
+          <tr><th>Algorithm</th><th>External frag.</th><th>Failed requests</th><th>Largest hole</th><th>Holes</th><th>Still waiting</th></tr>
+        </thead>
+        <tbody id="cmp-table"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- Plain scripts (no type="module") so the page works when opened straight from disk. Order matters. -->
+  <script src="js/allocator.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

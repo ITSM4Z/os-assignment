@@ -1173,6 +1173,29 @@
     );
   });
 
+  test('Next-fit searches the hole the cursor sits inside first (cursor swallowed by a merge)', function () {
+    // Freeing P2 merges 16K + P2 (10K) + 12K into one 38K hole at 24..62.
+    // The cursor (50) is now inside that hole, so Next-fit must look there first.
+    const freed = Allocator.free(makeSlide918State(), 'P2');
+    assert(freed.ok === true, 'free P2 should succeed');
+    assertDeepEqual(freed.mergedInto, { start: 24, size: 38 }, 'merged hole');
+    assert(freed.state.nextFitCursor === 50, 'free() does not move the cursor');
+
+    const res = Allocator.allocate(freed.state, 'P7', 25, 'next');
+    assert(res.ok === true, 'allocation should succeed');
+    assert(res.chosen === 24, 'expected the merged hole at 24, got ' + res.chosen);
+    assertDeepEqual(res.trace, [{ start: 24, size: 38, fits: true }], 'trace');
+    assert(res.state.nextFitCursor === 49, 'cursor moves to the end of the new block');
+
+    // A hole that ends exactly at the cursor is behind it, so it is searched last.
+    const behind = Allocator.allocate(makeSlide918State(), 'P8', 30, 'next');
+    assertDeepEqual(
+      behind.trace.map(function (t) { return t.start; }),
+      [50, 68, 96, 106, 10, 24],
+      'search order from cursor 50'
+    );
+  });
+
   // Update summary banner
   summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
   summaryEl.className = 'summary ' + (failed === 0 ? 'pass' : 'fail');

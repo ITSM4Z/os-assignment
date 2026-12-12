@@ -192,9 +192,10 @@ const Allocator = (function () {
     const startCursor = typeof cursor === 'number' ? cursor : 0;
     const holes = blocks.filter((block) => block.pid === null);
 
-    // Partition holes into those at or after the cursor, followed by those before the cursor
-    const fromCursor = holes.filter((hole) => hole.start >= startCursor);
-    const beforeCursor = holes.filter((hole) => hole.start < startCursor);
+    // Partition holes into those that end after the cursor (this includes a hole the cursor
+    // sits inside, e.g. after free() merged holes around it), followed by those before it.
+    const fromCursor = holes.filter((hole) => hole.start + hole.size > startCursor);
+    const beforeCursor = holes.filter((hole) => hole.start + hole.size <= startCursor);
     const orderedHoles = fromCursor.concat(beforeCursor);
 
     const trace = [];

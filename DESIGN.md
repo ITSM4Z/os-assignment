@@ -120,13 +120,14 @@ On the slide 9.18 state above, `allocate(state, 'P7', 14, algorithm)`:
 
 - **Request larger than total memory minus the OS:** `REJECTED`, `TOO_LARGE`. Never queued, because it could never fit.
 - **Size 0, negative or not a number:** `REJECTED`, `INVALID_SIZE`. The UI also blocks it in the form.
+- **Bad setup values or an empty process ID:** `create()` and `request()` don't check these; the form in `main.js` blocks them before calling the allocator.
 - **Duplicate pid** (already allocated or already waiting): `REJECTED`, `DUPLICATE_PID`.
 - **Freeing a pid that doesn't exist:** `ok: false`, `NO_SUCH_PROCESS`, state unchanged. Freeing the OS is `CANNOT_FREE_OS`. Removing a waiting process from the queue is out of scope.
 - **Merging at the ends of memory:** check only neighbours that exist. The OS sits at address 0, so there's never a hole on the far left; a hole at the very end has no right neighbour.
 - **Exact fit:** no 0K leftover hole is created.
 - **Allocation unit:** round the request up to the unit first. A 13K request with a 4K unit takes 16K, and `requested` keeps 13.
 - **Ties in Best/Worst-fit:** take the lowest address, i.e. the first one found.
-- **Next-fit wrap-around:** search from the cursor to the end of memory, then from the start up to the cursor. After allocating, move the cursor to the end of the new block. After compaction, reset it to the end of the last process.
+- **Next-fit wrap-around:** search from the cursor to the end of memory, then from the start up to the cursor. A hole that contains the cursor (for example after `free()` merged holes around it) is searched first. After allocating, move the cursor to the end of the new block. After compaction, reset it to the end of the last process.
 - **Strict FIFO blocking:** a large process at the head can hold up smaller ones behind it. That's intended (decision 1); the event log should say so when it happens.
 
 ## UI
