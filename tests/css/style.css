@@ -1,0 +1,218 @@
+/* Use border-box sizing everywhere so borders and padding never expand widths unexpectedly */
+* {
+  box-sizing: border-box;
+}
+
+/* Base page styling with clean spacing and readable system typography */
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: #f4f6f9;
+  color: #1e293b;
+}
+
+/* Two-column layout placing the vertical memory map beside the step-through panel */
+.step1-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: flex-start;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+/* Container keeping the address column and memory bar aligned vertically */
+.memory-map-wrapper {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+/* Left address column displaying start addresses along the memory map */
+.address-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 56px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #475569;
+  user-select: none;
+}
+
+/* Individual start-address label aligned with a memory block */
+.address-label {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 2px;
+  overflow: hidden;
+}
+
+/* Bottom label showing the end address (total memory size) */
+.address-end {
+  padding-top: 4px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* Vertical bar representing contiguous physical memory */
+.memory-column {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  min-height: 420px;
+  border: 2px solid #0f172a;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+/* Shared visual rules for OS, process, and hole blocks */
+.memory-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 8px;
+  text-align: center;
+  transition: background-color 0.15s ease, outline-color 0.15s ease;
+}
+
+/* Operating system partition block */
+.memory-block--os {
+  background-color: #cbd5e1;
+  color: #0f172a;
+  font-weight: 700;
+  border-bottom: 1px solid #64748b;
+}
+
+/* Allocated user process block */
+.memory-block--process {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+  font-weight: 600;
+  border-bottom: 1px solid #93c5fd;
+}
+
+/* Free hole block with a dashed border */
+.memory-block--hole {
+  background-color: #f8fafc;
+  color: #475569;
+  border: 1.5px dashed #64748b;
+}
+
+/* Highlighted hole currently being inspected and rejected as too small */
+.memory-block--inspected {
+  outline: 3px solid #f59e0b;
+  outline-offset: -3px;
+  background-color: #fef3c7;
+  color: #78350f;
+}
+
+/* Highlighted hole chosen for the request */
+.memory-block--chosen {
+  outline: 3px solid #16a34a;
+  outline-offset: -3px;
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
+/* Primary label inside a block (OS, process ID, or Hole) */
+.block-title {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+/* Secondary label showing block size in K */
+.block-size {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+/* Panel holding step controls, current explanation, and trace history */
+.step-panel {
+  flex: 1;
+  min-width: 280px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 18px;
+}
+
+/* Row of action buttons for stepping through the trace */
+.step-controls {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+/* Button base styles */
+button {
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid #0f172a;
+  background-color: #0f172a;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background-color: #334155;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.secondary-btn {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+button.secondary-btn:hover:not(:disabled) {
+  background-color: #f1f5f9;
+}
+
+/* Box showing plain-English status for the active step */
+.step-status {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+/* Vertical list of trace steps */
+.trace-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trace-item {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  background-color: #ffffff;
+}
+
+.trace-item--active {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+  font-weight: 600;
+}
+
+.trace-item--chosen {
+  border-color: #16a34a;
+  background-color: #f0fdf4;
+  font-weight: 600;
+}
