@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Step 1: Vertical Memory Map &amp; Trace Step-Through</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="step1-layout">
+    <section aria-label="Memory map">
+      <h2>Memory Map (Slide 9.18 — 135K)</h2>
+      <div id="memory-map"></div>
+    </section>
+
+    <section class="step-panel" aria-label="Trace step-through">
+      <h2>First-Fit Trace Step-Through</h2>
+      <div id="step-status" class="step-status"></div>
+
+      <div class="step-controls">
+        <button id="next-step-btn" type="button">Next step</button>
+        <button id="reset-step-btn" type="button" class="secondary-btn">Reset trace</button>
+      </div>
+
+      <ul id="trace-list" class="trace-list"></ul>
+    </section>
+  </main>
+
+  <script src="js/ui.js"></script>
+  <script>
+    MemoryUI.initStep1Demo();
+  </script>
+</body>
+</html>
