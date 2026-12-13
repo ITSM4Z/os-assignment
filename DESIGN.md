@@ -71,7 +71,7 @@ const Allocator = {
   //      outcome,        // 'ALLOCATED' | 'QUEUED' | 'REJECTED'
   //      chosen,         // start address of the chosen hole, or null
   //      trace,          // [{ start, size, fits }] holes in the order examined ([] if it never searched)
-  //      reason }        // null | 'QUEUE_NOT_EMPTY' | 'NO_HOLE' | 'INVALID_SIZE' | 'DUPLICATE_PID' | 'TOO_LARGE'
+  //      reason }        // null | 'QUEUE_NOT_EMPTY' | 'NO_HOLE' | 'INVALID_SIZE' | 'INVALID_PID' | 'DUPLICATE_PID' | 'TOO_LARGE'
 
   allocate(state, pid, size, algorithm), // the search itself, used by request() and by tests
   // -> { ok, state, chosen, trace, reason }
@@ -122,8 +122,10 @@ On the slide 9.18 state above, `allocate(state, 'P7', 14, algorithm)`:
 ## Edge cases
 
 - **Request larger than total memory minus the OS:** `REJECTED`, `TOO_LARGE`. Never queued, because it could never fit.
-- **Size 0, negative or not a number:** `REJECTED`, `INVALID_SIZE`. The UI also blocks it in the form.
-- **Bad setup values or an empty process ID:** `create()` and `request()` don't check these; the form in `main.js` blocks them before calling the allocator.
+- **Size 0, negative, fractional (2.5) or not a number:** `REJECTED`, `INVALID_SIZE`. Sizes are whole numbers of K. The UI also blocks these in the form.
+- **Empty process ID** (or only spaces): `REJECTED`, `INVALID_PID`. The form blocks it too.
+- **Unknown algorithm name:** `allocate()`, `request()`, `admitWaiting()` and `run()` throw an `Error`, even when the request would only be queued. It is a programming mistake, not user input: the page only offers the four names.
+- **Bad setup values:** `create()` doesn't check these; the form in `main.js` blocks them before calling the allocator.
 - **Duplicate pid** (already allocated or already waiting): `REJECTED`, `DUPLICATE_PID`.
 - **Freeing a pid that doesn't exist:** `ok: false`, `NO_SUCH_PROCESS`, state unchanged. Freeing the OS is `CANNOT_FREE_OS`. Removing a waiting process from the queue is out of scope.
 - **Merging at the ends of memory:** check only neighbours that exist. The OS sits at address 0, so there's never a hole on the far left; a hole at the very end has no right neighbour.

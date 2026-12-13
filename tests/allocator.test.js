@@ -1196,6 +1196,34 @@
     );
   });
 
+  test('Rejects an empty process ID with INVALID_PID, not DUPLICATE_PID', function () {
+    const empty = Allocator.request(makeSlide918State(), '', 5, 'first');
+    assert(empty.outcome === 'REJECTED' && empty.reason === 'INVALID_PID', "'' -> INVALID_PID, got " + empty.reason);
+    const blank = Allocator.request(makeSlide918State(), '   ', 5, 'first');
+    assert(blank.reason === 'INVALID_PID', 'spaces only -> INVALID_PID, got ' + blank.reason);
+    const dup = Allocator.request(makeSlide918State(), 'P1', 5, 'first');
+    assert(dup.reason === 'DUPLICATE_PID', 'existing PID is still DUPLICATE_PID');
+  });
+
+  test('Rejects sizes that are not a whole number of K (2.5K -> INVALID_SIZE)', function () {
+    const res = Allocator.request(makeSlide918State(), 'F', 2.5, 'first');
+    assert(res.outcome === 'REJECTED' && res.reason === 'INVALID_SIZE', '2.5 -> INVALID_SIZE, got ' + res.reason);
+    assert(Allocator.allocate(makeSlide918State(), 'F', 2.5, 'first').reason === 'INVALID_SIZE', 'allocate() too');
+  });
+
+  test('Throws on an unknown algorithm name, also when the request would only be queued', function () {
+    function throws(fn) {
+      try { fn(); } catch (e) { return true; }
+      return false;
+    }
+    assert(throws(function () { Allocator.request(makeSlide918State(), 'X', 5, 'fastest'); }), 'empty queue');
+    const queued = Allocator.request(makeSlide918State(), 'BIG', 40, 'first').state; // 40K waits
+    assert(queued.waitQueue.length === 1, 'precondition: BIG is waiting');
+    assert(throws(function () { Allocator.request(queued, 'Y', 5, 'fastest'); }), 'non-empty queue');
+    assert(throws(function () { Allocator.admitWaiting(queued, 'fastest'); }), 'admitWaiting()');
+    assert(throws(function () { Allocator.run(makeSlide918State(), [], 'fastest'); }), 'run()');
+  });
+
   // Update summary banner
   summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
   summaryEl.className = 'summary ' + (failed === 0 ? 'pass' : 'fail');

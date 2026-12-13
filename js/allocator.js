@@ -95,9 +95,25 @@ const Allocator = (function () {
     return inMemory || inQueue;
   }
 
+  // The four placement algorithms this allocator knows.
+  const ALGORITHMS = ['first', 'next', 'best', 'worst'];
+
+  /**
+   * Throws if `algorithm` is not one of the four names. A wrong name is a programming mistake
+   * (the page only offers these four), so it is reported loudly instead of being stored in the queue.
+   *
+   * @param {string} algorithm - Allocation strategy to check.
+   */
+  function checkAlgorithm(algorithm) {
+    if (ALGORITHMS.indexOf(algorithm) === -1) {
+      throw new Error('Unknown allocation algorithm: ' + algorithm);
+    }
+  }
+
   /**
    * Validates a process request before searching memory or adding to the wait queue.
-   * Checks size validity, duplicate PIDs, and maximum user memory after unit rounding.
+   * Checks size (a whole number of K above 0), the process ID (not empty, not already used),
+   * and maximum user memory after unit rounding.
    *
    * @param {object} state - Current simulation state.
    * @param {string} pid - Process identifier.
@@ -105,11 +121,15 @@ const Allocator = (function () {
    * @returns {{ valid: boolean, alignedSize: number, reason: string|null }}
    */
   function validateRequest(state, pid, size) {
-    if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+    if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0) {
       return { valid: false, alignedSize: 0, reason: 'INVALID_SIZE' };
     }
 
-    if (!pid || typeof pid !== 'string' || pid.trim() === '' || isDuplicatePid(state, pid)) {
+    if (typeof pid !== 'string' || pid.trim() === '') {
+      return { valid: false, alignedSize: 0, reason: 'INVALID_PID' };
+    }
+
+    if (isDuplicatePid(state, pid)) {
       return { valid: false, alignedSize: 0, reason: 'DUPLICATE_PID' };
     }
 
@@ -300,6 +320,7 @@ const Allocator = (function () {
    * @returns {{ ok: boolean, state: object, chosen: number|null, trace: Array<object>, reason: string|null }}
    */
   function allocate(state, pid, size, algorithm) {
+    checkAlgorithm(algorithm);
     const validation = validateRequest(state, pid, size);
     if (!validation.valid) {
       return {
@@ -378,6 +399,7 @@ const Allocator = (function () {
    * @returns {{ state: object, outcome: string, chosen: number|null, trace: Array<object>, reason: string|null }}
    */
   function request(state, pid, size, algorithm) {
+    checkAlgorithm(algorithm); // also when the request would only be queued
     const validation = validateRequest(state, pid, size);
     if (!validation.valid) {
       return {
@@ -511,6 +533,7 @@ const Allocator = (function () {
    * @returns {{ state: object, admitted: Array<string>, traces: object }}
    */
   function admitWaiting(state, algorithm) {
+    checkAlgorithm(algorithm);
     let currentState = cloneState(state);
     const admitted = [];
     const traces = {};
@@ -732,6 +755,7 @@ const Allocator = (function () {
    * @returns {{ finalState: object, steps: Array<{ op: string, pid: string, outcome: string, state: object, stats: object }> }}
    */
   function run(state, workload, algorithm) {
+    checkAlgorithm(algorithm);
     let currentState = cloneState(state);
     const steps = [];
 

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>QA: UI tests</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    #summary { padding: .6rem 1rem; border-radius: 6px; font-weight: 600; background: #eef; }
+    #summary.pass { background: #dcfce7; color: #166534; }
+    #summary.fail { background: #fee2e2; color: #991b1b; }
+    li { font-family: ui-monospace, Consolas, monospace; font-size: 13px; padding: .3rem 0; border-bottom: 1px solid #eee; list-style: none; }
+    li.fail { color: #991b1b; background: #fef2f2; }
+    iframe { width: 1400px; height: 900px; border: 1px solid #ccc; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>QA: UI tests (drives the real index.html)</h1>
+  <p>Black-box tests: they only set inputs, click buttons and read the page, the same way a user would.
+    Chrome and Edge block a <code>file://</code> page from reading an iframe, so open this file through a local
+    server (for example <code>npx serve</code> in the project folder) or in Firefox, or run it headless with
+    <code>--allow-file-access-from-files</code>.</p>
+  <div id="summary">Running…</div>
+  <ul id="results"></ul>
+  <iframe id="app" title="app under test"></iframe>
+
+<script>
+(async function () {
+  const frame = document.getElementById('app');
+  const results = [];
+  let doc, win, errors;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** Loads a fresh copy of the app and records any uncaught error it throws. */
+  async function load() {
+    await new Promise((resolve) => {
+      frame.onload = resolve;
+      frame.src = '../index.html?t=' + Math.random();
+    });
+    doc = frame.contentDocument;
+    win = frame.contentWindow;
+    if (!doc) throw new Error('Cannot read the iframe (file:// blocked). See the note above.');
+    errors = [];
+    win.addEventListener('error', (e) => errors.push(e.message));
+  }
+
+  const $ = (id) => doc.getElementById(id);
+  const click = (id) => $(id).click();
+  function set(id, value) {
+    const el = $(id);
+    if (el.type === 'checkbox') el.checked = value; else el.value = value;
+    el.dispatchEvent(new win.Event('change', { bubbles: true }));
+  }
+  const text = (id) => $(id).textContent;
+  const logLines = () => Array.from(doc.querySelectorAll('#event-log li')).map((li) => li.textContent);
+  const lastLog = () => logLines()[0] || '';
+  const blocks = (root) => Array.from((root || $('memory-map')).querySelectorAll('.memory-block'));
+  const blockOf = (pid) => doc.querySelector('#memory-map .memory-block[data-pid="' + pid + '"]');
+  const holeRows = () => Array.from(doc.querySelectorAll('#hole-table tr')).filter((tr) => !tr.querySelector('.empty'));
+  const queueItems = () => Array.from(doc.querySelectorAll('#wait-queue .queue-item')).map((li) => li.textContent);
+  function stat(label) {
+    const dts = Array.from(doc.querySelectorAll('#stats dt'));
+    const dt = dts.find((d) => d.textContent === label);
+    return dt ? dt.nextElementSibling.querySelector('strong').textContent : null;
+  }
+  function request(pid, size, alg, stepMode) {
+    set('step-mode', !!stepMode);
+    set('algorithm-select', alg);
+    set('pid-input', pid);
+    set('size-input', size);
+    click('request-btn');
+  }
+  function ok(cond, msg) { if (!cond) throw new Error(msg); }
+  function eq(a, e, msg) {
+    if (JSON.stringify(a) !== JSON.stringify(e)) throw new Error((msg ? msg + ': ' : '') + 'expected ' + JSON.stringify(e) + ', got ' + JSON.stringify(a));
+  }
+
+  async function test(id, name, fn) {
+    try {
+      await load();
+      await fn();
+      ok(errors.length === 0, 'uncaught error in the page: ' + errors.join(' | '));
+      results.push({ id, name, ok: true });
+    } catch (e) {
+      results.push({ id, name, ok: false, msg: e.message });
+    }
+  }
+
+  // ---------------------------------------------------------------- U1 first screen
+  await test('U1', 'Opens on the slide 9.18 example: 12 blocks, 6 holes, 89K free, 67% external fragmentation', () => {
+    eq(blocks().length, 12, 'blocks in the map');
+    eq(holeRows().length, 6, 'hole table rows');
+    eq(stat('Used / free'), '46K / 89K');
+    eq(stat('External fragmentation'), '67%');
+    eq(stat('Largest hole'), '29K');
+    eq(stat('Holes : processes'), '6 : 5 (1.20)');
+    ok($('step-panel').hidden, 'step panel should start hidden');
+    eq($('free-select').options.length, 5, 'Free list');
+    eq(doc.querySelectorAll('#memory-map .memory-block--hole').length, 6, 'holes drawn as holes');
+  });
+
+  // ---------------------------------------------------------------- U2 the four algorithms
+  const where = { first: [24, 16], next: [68, 20], best: [24, 16], worst: [106, 29] };
+  for (const alg of Object.keys(where)) {
+    await test('U2', 'Request P6 14K with ' + alg + '-fit (step mode off) lands in the ' + where[alg][1] + 'K hole at ' + where[alg][0] + 'K', () => {
+      request('P6', 14, alg, false);
+      const b = blockOf('P6');
+      ok(b, 'P6 not drawn');
+      eq(Number(b.dataset.start), where[alg][0], 'P6 start');
+      ok(lastLog().includes('placed in the ' + where[alg][1] + 'K hole at ' + where[alg][0] + 'K'), 'log: ' + lastLog());
+      eq(holeRows().length, 6, 'leftover hole kept');
+      eq($('pid-input').value, 'P7', 'next pid suggested');
+    });
+  }
+
+  // ---------------------------------------------------------------- U3 step-through
+  await test('U3', 'Step mode (Best-fit): walks all 6 holes one click at a time, locks controls, applies at the end', () => {
+    request('P6', 14, 'best', true);
+    ok(!$('step-panel').hidden, 'step panel not shown');
+    ok(!blockOf('P6'), 'P6 placed before the walk-through finished');
+    ['request-btn', 'free-btn', 'compact-btn', 'reset-btn', 'example-btn', 'random-btn', 'algorithm-select'].forEach((id) =>
+      ok($(id).disabled, id + ' is not locked during the step-through'));
+    for (let i = 1; i <= 6; i++) {
+      click('next-step-btn');
+      eq(doc.querySelectorAll('#trace-list li').length, i, 'trace items after ' + i + ' clicks');
+    }
+    eq(text('next-step-btn'), 'Apply result');
+    ok(text('step-status').includes('picks the 16K hole at 24K'), 'final status: ' + text('step-status'));
+    ok(doc.querySelector('#memory-map .memory-block--chosen'), 'chosen hole not highlighted');
+    click('next-step-btn');
+    eq(Number(blockOf('P6').dataset.start), 24);
+    ok(!$('request-btn').disabled, 'controls still locked after applying');
+  });
+  await test('U3', 'Step mode: "Skip to result" applies the same result straight away', () => {
+    request('P6', 14, 'worst', true);
+    click('skip-step-btn');
+    eq(Number(blockOf('P6').dataset.start), 106);
+  });
+  await test('U3', 'Step mode: pressing Enter in the size box during a walk-through does not start a second request', () => {
+    request('P6', 14, 'first', true);
+    $('size-input').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    click('skip-step-btn');
+    eq(doc.querySelectorAll('#memory-map .memory-block[data-pid^="P"]').length, 6, 'process count');
+  });
+  await test('U3', 'Step mode: First-fit highlights the too-small 8K hole on step 1, then chooses the 16K hole', () => {
+    request('P6', 14, 'first', true);
+    click('next-step-btn');
+    const insp = doc.querySelector('#memory-map .memory-block--inspected');
+    ok(insp && insp.dataset.start === '10', 'step 1 should mark the 8K hole at 10K as too small');
+    click('next-step-btn');
+    const ch = doc.querySelector('#memory-map .memory-block--chosen');
+    ok(ch && ch.dataset.start === '24', 'step 2 should choose the hole at 24K');
+  });
+
+  // ---------------------------------------------------------------- U4 next-fit cursor
+  await test('U4', 'The Next-fit cursor marker is drawn at 50K only when Next-fit is selected', () => {
+    set('algorithm-select', 'next');
+    const m = doc.querySelector('#memory-map .cursor-marker');
+    ok(m && m.textContent.includes('50K'), 'no cursor marker at 50K');
+    set('algorithm-select', 'first');
+    ok(!doc.querySelector('#memory-map .cursor-marker'), 'cursor still drawn for First-fit');
+  });
+  await test('U4', 'After a Next-fit allocation the cursor moves to the end of the new block (82K)', () => {
+    request('P6', 14, 'next', false);
+    ok(doc.querySelector('#memory-map .cursor-marker').textContent.includes('82K'), 'cursor not at 82K');
+  });
+
+  // ---------------------------------------------------------------- U5 free and merge
+  await test('U5', 'Free P1 from the list: merges 8K + 6K + 16K into one 30K hole at 10K', () => {
+    set('free-select', 'P1');
+    click('free-btn');
+    ok(!blockOf('P1'), 'P1 still drawn');
+    ok(lastLog().includes('30K hole at 10K'), 'log: ' + lastLog());
+    eq(holeRows().length, 5);
+  });
+  await test('U5', 'Clicking a process block selects it for freeing', () => {
+    blockOf('P3').click();
+    eq($('free-select').value, 'P3');
+    ok(blockOf('P3').classList.contains('memory-block--selected'), 'not highlighted');
+    click('free-btn');
+    ok(!blockOf('P3'), 'P3 not freed');
+  });
+
+  // ---------------------------------------------------------------- U6 compaction
+  await test('U6', 'Compact: one 89K hole at 46K, 0% external fragmentation, log lists the moves', () => {
+    click('compact-btn');
+    eq(holeRows().length, 1);
+    eq(holeRows()[0].textContent, '46K89K135K');
+    eq(stat('External fragmentation'), '0%');
+    ok(lastLog().startsWith('Compaction moved 5 processes'), 'log: ' + lastLog());
+  });
+
+  // ---------------------------------------------------------------- U7 wait queue
+  await test('U7', 'No hole for 40K: it waits, the log explains external fragmentation, failed requests = 1', () => {
+    request('BIG', 40, 'first', false);
+    eq(queueItems(), ['HEAD: BIG needs 40K']);
+    ok(lastLog().includes('external fragmentation'), 'log: ' + lastLog());
+    eq(stat('Failed requests'), '1');
+  });
+  await test('U7', 'Strict FIFO: a 2K request behind BIG waits even though it fits, and the log says so', () => {
+    request('BIG', 40, 'first', false);
+    request('S', 2, 'first', false);
+    eq(queueItems(), ['HEAD: BIG needs 40K', 'S needs 2K']);
+    ok(lastLog().includes('even though a hole is big enough'), 'log: ' + lastLog());
+    eq(stat('Failed requests'), '1', 'joining a non-empty queue is not a failed search');
+  });
+  await test('U7', 'Freeing P4 is not enough for BIG: the log says the head still does not fit and who waits', () => {
+    request('BIG', 40, 'first', false);
+    request('S', 2, 'first', false);
+    set('free-select', 'P4');
+    click('free-btn');
+    ok(logLines().some((l) => l.includes('still does not fit') && l.includes('strict FIFO')), 'no blocking message');
+    eq(queueItems().length, 2);
+  });
+  await test('U7', 'Compaction admits BIG then S in FIFO order and empties the queue', () => {
+    request('BIG', 40, 'first', false);
+    request('S', 2, 'first', false);
+    click('compact-btn');
+    eq(queueItems().length, 0);
+    ok(blockOf('BIG') && blockOf('S'), 'not admitted');
+    ok(Number(blockOf('BIG').dataset.start) < Number(blockOf('S').dataset.start), 'S was placed before BIG');
+  });
+
+  // ---------------------------------------------------------------- U8 input checks
+  await test('U8', 'Rejects 200K (can never fit) without queuing it', () => {
+    request('X', 200, 'first', false);
+    ok(lastLog().includes('can never fit'), 'log: ' + lastLog());
+    eq(queueItems().length, 0);
+  });
+  await test('U8', 'Rejects a duplicate ID, size 0, size 2.5 and an empty ID with a message', () => {
+    request('P3', 5, 'first', false);
+    ok(lastLog().includes('already in memory'), 'duplicate: ' + lastLog());
+    request('Q', 0, 'first', false);
+    ok(lastLog().includes('whole number above 0'), 'size 0: ' + lastLog());
+    request('Q', 2.5, 'first', false);
+    ok(lastLog().includes('whole number above 0'), 'size 2.5: ' + lastLog());
+    request('   ', 5, 'first', false);
+    ok(lastLog().includes('process ID'), 'empty id: ' + lastLog());
+    eq(blocks().length, 12, 'memory changed');
+  });
+  await test('U8', 'Bad setup values (OS 200K of 100K) are refused and memory is left as it was', () => {
+    set('total-size', 100);
+    set('os-size', 200);
+    click('reset-btn');
+    ok(lastLog().includes('OS size'), 'log: ' + lastLog());
+    eq(blocks().length, 12);
+  });
+
+  // ---------------------------------------------------------------- U9 unit / internal fragmentation
+  await test('U9', 'Reset with a 4K unit: 13K takes 16K, shown as "(13K used)", internal fragmentation 3K', () => {
+    set('total-size', 100); set('os-size', 10); set('unit-size', 4);
+    click('reset-btn');
+    eq(blocks().length, 2, 'fresh memory');
+    request('A', 13, 'first', false);
+    ok(blockOf('A').textContent.includes('16K (13K used)'), 'label: ' + blockOf('A').textContent);
+    eq(stat('Internal fragmentation'), '3K');
+    ok(lastLog().includes('rounded up to 16K'), 'log: ' + lastLog());
+  });
+
+  // ---------------------------------------------------------------- U10 random workload
+  await test('U10', 'Random workload (seed 7, 30 ops, Best-fit) ends in exactly the state Allocator.run() gives', () => {
+    set('algorithm-select', 'best');
+    set('rw-seed', 7); set('rw-count', 30); set('rw-max', 30);
+    click('random-btn');
+    const A = win.eval('Allocator');
+    const r = A.run(A.create(135, 10, 1), A.randomWorkload(7, 30, 30), 'best');
+    eq(blocks().map((b) => b.dataset.start + ':' + (b.dataset.pid || (b.classList.contains('memory-block--os') ? 'OS' : '-'))),
+      r.finalState.blocks.map((b) => b.start + ':' + (b.pid === null ? '-' : b.pid)), 'map');
+    eq(logLines().length, 32, 'one log line per operation plus header and summary');
+    eq(queueItems().length, r.finalState.waitQueue.length, 'queue');
+  });
+
+  // ---------------------------------------------------------------- U11 comparison mode
+  // Opens the Compare tab and runs it; pass a seed to override the default in the form.
+  async function openCompare(seed) {
+    doc.querySelector('.tab[data-tab="compare"]').click();
+    if (seed !== undefined) $('cmp-seed').value = seed;
+    click('cmp-run-btn');
+  }
+  await test('U11', 'Compare tab: 4 maps, 4 result rows, and the table shows 59 / 35 / 12 / 47% (seed 42)', async () => {
+    await openCompare(42);
+    ok($('tab-single').hidden && !$('tab-compare').hidden, 'tab did not switch');
+    eq(doc.querySelectorAll('#cmp-maps .compare-col').length, 4);
+    const rows = Array.from(doc.querySelectorAll('#cmp-table tr'));
+    eq(rows.map((r) => r.children[1].textContent), ['59%', '35%', '12%', '47%']);
+    eq(text('cmp-step-label'), 'Start: empty memory. 40 operations to replay.');
+  });
+  await test('U11', 'Compare: every step of all four maps matches Allocator.run() (stepping with Next)', async () => {
+    await openCompare(42);
+    const A = win.eval('Allocator');
+    const w = A.randomWorkload(42, 40, 30);
+    const runs = ['first', 'next', 'best', 'worst'].map((alg) => A.run(A.create(135, 10, 1), w, alg));
+    for (let i = 0; i < 40; i++) {
+      click('cmp-next-btn');
+      eq(text('cmp-step-label').startsWith('Operation ' + (i + 1) + ' of 40'), true, 'label at ' + i);
+      const cols = Array.from(doc.querySelectorAll('#cmp-maps .compare-col'));
+      cols.forEach((col, c) => {
+        eq(blocks(col).map((b) => b.dataset.start), runs[c].steps[i].state.blocks.map((b) => String(b.start)), 'col ' + c + ' step ' + i);
+      });
+    }
+    ok($('cmp-next-btn').disabled && $('cmp-last-btn').disabled, 'Next/End not disabled at the last step');
+  });
+  await test('U11', 'Compare: Play steps all four maps together and stops at the end', async () => {
+    await openCompare();
+    click('cmp-play-btn');
+    await sleep(650 * 42);
+    ok(text('cmp-step-label').startsWith('Operation 40 of 40'), 'label: ' + text('cmp-step-label'));
+    eq(text('cmp-play-btn'), '▶ Play');
+  });
+  await test('U11', 'Compare: a bad setup value shows a message instead of running', async () => {
+    set('os-size', 500);
+    await openCompare();
+    ok(text('cmp-step-label').includes('OS size'), 'label: ' + text('cmp-step-label'));
+  });
+
+  // ---------------------------------------------------------------- U12 presentation checks
+  await test('U12', 'The legend names every hole highlight used in the step-through (incl. "best so far")', () => {
+    const css = Array.from(doc.styleSheets).flatMap((s) => Array.from(s.cssRules).map((r) => r.selectorText || ''));
+    ok(css.some((s) => s.includes('memory-block--leader')), 'precondition: leader style exists');
+    ok(doc.querySelector('.legend .swatch--leader'), 'the "leader" (best so far) highlight has a colour but no legend entry');
+  });
+  await test('U12', 'Comparison results table marks the best value in each column', async () => {
+    await openCompare();
+    ok(doc.querySelectorAll('#cmp-table td.best').length > 0, 'nothing highlighted');
+  });
+  await test('U12', 'Default comparison run separates the algorithms on more than one metric', async () => {
+    await openCompare();
+    const rows = Array.from(doc.querySelectorAll('#cmp-table tr')).map((r) => Array.from(r.children).slice(1).map((td) => td.textContent));
+    const differing = rows[0].map((_, col) => new Set(rows.map((r) => r[col])).size > 1);
+    const same = ['External frag.', 'Failed requests', 'Largest hole', 'Holes', 'Still waiting'].filter((_, i) => !differing[i]);
+    ok(same.length <= 1, 'identical for all four algorithms: ' + same.join(', ') + ' (' + rows.map((r) => r.join('/')).join(' | ') + ')');
+  });
+
+  // ---------------------------------------------------------------- report
+  const pass = results.filter((r) => r.ok).length;
+  const ul = document.getElementById('results');
+  results.forEach((r) => {
+    const li = document.createElement('li');
+    li.className = r.ok ? 'pass' : 'fail';
+    li.textContent = (r.ok ? 'PASS ' : 'FAIL ') + '[' + r.id + '] ' + r.name + (r.ok ? '' : '  ->  ' + r.msg);
+    ul.appendChild(li);
+  });
+  const summary = document.getElementById('summary');
+  summary.textContent = pass + ' passed, ' + (results.length - pass) + ' failed, ' + results.length + ' total';
+  summary.className = pass === results.length ? 'pass' : 'fail';
+  document.title = 'QA DONE';
+})().catch((e) => {
+  document.getElementById('summary').textContent = 'Could not run: ' + e.message;
+  document.getElementById('summary').className = 'fail';
+  document.title = 'QA DONE';
+});
+</script>
+</body>
+</html>

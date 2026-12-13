@@ -224,6 +224,7 @@
   /** Sentence for a rejected request (as a function, so it can be rebuilt in another language). */
   function rejectText(pid, size, reason, before) {
     if (reason === 'INVALID_SIZE') return () => t('err.size');
+    if (reason === 'INVALID_PID') return () => t('err.pid');
     if (reason === 'DUPLICATE_PID') {
       const waiting = before.waitQueue.some((q) => q.pid === pid);
       return () => t(waiting ? 'rej.dupQueue' : 'rej.dupMemory', { pid: pid });

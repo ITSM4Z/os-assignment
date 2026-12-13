@@ -21,7 +21,12 @@ Open `index.html` in a browser (double-click works; no server or install needed)
 
 ## Run the tests
 
-Open `tests/tests.html` in a browser. It runs `tests/allocator.test.js` against `js/allocator.js`.
+- **Allocator unit tests:** open `tests/tests.html` in a browser. It runs `tests/allocator.test.js` against `js/allocator.js`.
+- **Requirements (QA) tests, allocator:** `node tests/qa-allocator.test.js`. Checks the slide 9.18 results, the
+  DESIGN.md edge cases, and compares all four algorithms with an independent reference version on
+  thousands of random operations.
+- **Requirements (QA) tests, page:** open `tests/qa-ui.html` in a browser. It loads `index.html` in a frame and
+  uses it like a student would: typing, clicking, stepping, comparing.
 
 ## Files
 
@@ -36,5 +41,6 @@ Open `tests/tests.html` in a browser. It runs `tests/allocator.test.js` against 
 | `js/help.js` | Quick guide tour and the side documentation panel (the global `Help`) | Maz |
 | `js/docs-content.js` | Text of the side documentation, in English and Arabic | Maz |
 | `tests/tests.html`, `tests/allocator.test.js` | Allocator unit tests | Member A |
+| `tests/qa-allocator.test.js`, `tests/qa-ui.html` | Tests written from the requirements (QA review) | Maz |
 | `DESIGN.md` | The agreed design contract | Group |
 | `PROMPT_LOG.md` | Prompts used with the LLM | Group |

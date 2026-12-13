@@ -227,9 +227,13 @@ button.secondary-btn:hover:not(:disabled) {
 
 /* ---------- Memory map ---------- */
 
-.map-area {
-  position: sticky;
-  top: 12px;
+/* The map stays in view while the side columns scroll, but only in the three-column layout:
+   in narrower layouts the panels sit below it and a sticky map would slide over them. */
+@media (min-width: 1101px) {
+  .map-area {
+    position: sticky;
+    top: 12px;
+  }
 }
 
 /* Room beside the map for the Next-fit cursor label, so it never covers the panels next to it */
