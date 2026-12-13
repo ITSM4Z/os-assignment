@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,41 +7,50 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="page-header">
-    <h1>Dynamic Storage-Allocation Simulator</h1>
-    <p>Contiguous memory allocation with First-fit, Next-fit, Best-fit and Worst-fit (Operating System Concepts, ch. 9, slides 9.14–9.21).
+  <!-- Text marked data-i18n / data-i18n-html is filled from js/i18n.js in the chosen language.
+       The English text written here is what shows if JavaScript is off. -->
+  <header class="page-header" id="page-header">
+    <div class="header-top">
+      <h1 data-i18n="doc.title">Dynamic Storage-Allocation Simulator</h1>
+      <div class="toolbar">
+        <button id="guide-btn" type="button" class="secondary-btn" data-i18n="toolbar.guide">Quick guide</button>
+        <button id="docs-btn" type="button" class="secondary-btn" aria-controls="docs-panel" aria-expanded="false" data-i18n="toolbar.docs">Learn the concepts</button>
+        <button id="lang-btn" type="button" class="lang-btn" data-i18n="toolbar.langOther" data-i18n-aria="toolbar.langAria">العربية</button>
+      </div>
+    </div>
+    <p data-i18n="header.intro">Contiguous memory allocation with First-fit, Next-fit, Best-fit and Worst-fit (Operating System Concepts, ch. 9, slides 9.14–9.21).
       Request and free processes, watch each search step by step, and compare the four algorithms on the same workload.</p>
-    <nav class="tabs" aria-label="Mode">
-      <button type="button" class="tab tab--active" data-tab="single">Simulator</button>
-      <button type="button" class="tab" data-tab="compare">Compare algorithms</button>
+    <nav class="tabs" aria-label="Mode" data-i18n-aria="tabs.aria">
+      <button type="button" class="tab tab--active" data-tab="single" data-i18n="tab.single">Simulator</button>
+      <button type="button" class="tab" data-tab="compare" data-i18n="tab.compare">Compare algorithms</button>
     </nav>
   </header>
 
   <!-- ============ Single-algorithm simulator ============ -->
   <main id="tab-single" class="layout">
     <aside class="controls">
-      <section class="panel">
-        <h2>1. Memory</h2>
+      <section class="panel" id="panel-memory">
+        <h2 data-i18n="p1.title">1. Memory</h2>
         <div class="field-row">
-          <label>Total (K) <input id="total-size" type="number" min="1" step="1" value="135" /></label>
-          <label>OS (K) <input id="os-size" type="number" min="0" step="1" value="10" /></label>
-          <label>Unit (K) <input id="unit-size" type="number" min="1" step="1" value="1" /></label>
+          <label><span data-i18n="lbl.total">Total (K)</span> <input id="total-size" type="number" min="1" step="1" value="135" /></label>
+          <label><span data-i18n="lbl.os">OS (K)</span> <input id="os-size" type="number" min="0" step="1" value="10" /></label>
+          <label><span data-i18n="lbl.unit">Unit (K)</span> <input id="unit-size" type="number" min="1" step="1" value="1" /></label>
         </div>
-        <p class="hint">Unit &gt; 1 rounds every request up, which creates internal fragmentation.</p>
+        <p class="hint" data-i18n="hint.unit">Unit &gt; 1 rounds every request up, which creates internal fragmentation.</p>
         <div class="button-row">
-          <button id="reset-btn" type="button">Reset memory</button>
-          <button id="example-btn" type="button" class="secondary-btn">Load slide 9.18 example</button>
+          <button id="reset-btn" type="button" data-i18n="btn.reset">Reset memory</button>
+          <button id="example-btn" type="button" class="secondary-btn" data-i18n="btn.example">Load slide 9.18 example</button>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>2. Request a process</h2>
+      <section class="panel" id="panel-request">
+        <h2 data-i18n="p2.title">2. Request a process</h2>
         <div class="field-row">
-          <label>Process ID <input id="pid-input" type="text" maxlength="8" value="P6" /></label>
-          <label>Size (K) <input id="size-input" type="number" min="1" step="1" value="14" /></label>
+          <label><span data-i18n="lbl.pid">Process ID</span> <input id="pid-input" type="text" maxlength="8" value="P6" dir="ltr" /></label>
+          <label><span data-i18n="lbl.size">Size (K)</span> <input id="size-input" type="number" min="1" step="1" value="14" /></label>
         </div>
-        <label class="block-label-field">Algorithm
-          <select id="algorithm-select">
+        <label class="block-label-field"><span data-i18n="lbl.alg">Algorithm</span>
+          <select id="algorithm-select" dir="ltr">
             <option value="first">First-fit</option>
             <option value="next">Next-fit</option>
             <option value="best">Best-fit</option>
@@ -49,83 +58,84 @@
           </select>
         </label>
         <p id="algorithm-hint" class="hint"></p>
-        <label class="check"><input id="step-mode" type="checkbox" checked /> Step mode (walk through the search)</label>
+        <label class="check"><input id="step-mode" type="checkbox" checked /> <span data-i18n="lbl.step">Step mode (walk through the search)</span></label>
         <div class="button-row">
-          <button id="request-btn" type="button">Request</button>
+          <button id="request-btn" type="button" data-i18n="btn.request">Request</button>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>3. Free / compact</h2>
-        <label class="block-label-field">Process
+      <section class="panel" id="panel-free">
+        <h2 data-i18n="p3.title">3. Free / compact</h2>
+        <label class="block-label-field"><span data-i18n="lbl.process">Process</span>
           <select id="free-select"></select>
         </label>
-        <p class="hint">Or click a process in the memory map.</p>
+        <p class="hint" data-i18n="hint.click">Or click a process in the memory map.</p>
         <div class="button-row">
-          <button id="free-btn" type="button">Free</button>
-          <button id="compact-btn" type="button" class="secondary-btn">Compact</button>
+          <button id="free-btn" type="button" data-i18n="btn.free">Free</button>
+          <button id="compact-btn" type="button" class="secondary-btn" data-i18n="btn.compact">Compact</button>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>4. Random workload</h2>
+      <section class="panel" id="panel-random">
+        <h2 data-i18n="p4.title">4. Random workload</h2>
         <div class="field-row">
-          <label>Seed <input id="rw-seed" type="number" min="1" step="1" value="7" /></label>
-          <label>Ops <input id="rw-count" type="number" min="1" max="500" step="1" value="30" /></label>
-          <label>Max (K) <input id="rw-max" type="number" min="1" step="1" value="30" /></label>
+          <label><span data-i18n="lbl.seed">Seed</span> <input id="rw-seed" type="number" min="1" step="1" value="7" /></label>
+          <label><span data-i18n="lbl.ops">Ops</span> <input id="rw-count" type="number" min="1" max="500" step="1" value="30" /></label>
+          <label><span data-i18n="lbl.max">Max (K)</span> <input id="rw-max" type="number" min="1" step="1" value="30" /></label>
         </div>
-        <p class="hint">Resets memory, then replays random requests and frees with the selected algorithm.</p>
+        <p class="hint" data-i18n="hint.random">Resets memory, then replays random requests and frees with the selected algorithm.</p>
         <div class="button-row">
-          <button id="random-btn" type="button" class="secondary-btn">Run random workload</button>
+          <button id="random-btn" type="button" class="secondary-btn" data-i18n="btn.random">Run random workload</button>
         </div>
       </section>
     </aside>
 
-    <section class="map-area">
-      <h2>Memory map</h2>
+    <section class="map-area" id="map-area">
+      <h2 data-i18n="map.title">Memory map</h2>
       <div id="memory-map" class="map-holder"></div>
       <p class="legend">
-        <span class="swatch swatch--os"></span>OS
-        <span class="swatch swatch--process"></span>Process
-        <span class="swatch swatch--hole"></span>Hole
-        <span class="swatch swatch--inspected"></span>Too small
-        <span class="swatch swatch--candidate"></span>Fits
-        <span class="swatch swatch--chosen"></span>Chosen
+        <span class="swatch swatch--os"></span><span data-i18n="legend.os">OS</span>
+        <span class="swatch swatch--process"></span><span data-i18n="legend.process">Process</span>
+        <span class="swatch swatch--hole"></span><span data-i18n="legend.hole">Hole</span>
+        <span class="swatch swatch--inspected"></span><span data-i18n="legend.inspected">Too small</span>
+        <span class="swatch swatch--candidate"></span><span data-i18n="legend.candidate">Fits</span>
+        <span class="swatch swatch--leader"></span><span data-i18n="legend.leader">Best so far</span>
+        <span class="swatch swatch--chosen"></span><span data-i18n="legend.chosen">Chosen</span>
       </p>
     </section>
 
-    <section class="info-area">
+    <section class="info-area" id="info-area">
       <section id="step-panel" class="panel step-panel" hidden>
         <h2 id="step-title">Search step-through</h2>
         <div id="step-status" class="step-status" aria-live="polite"></div>
         <div class="button-row">
-          <button id="next-step-btn" type="button">Next step</button>
-          <button id="skip-step-btn" type="button" class="secondary-btn">Skip to result</button>
+          <button id="next-step-btn" type="button" data-i18n="btn.next">Next step</button>
+          <button id="skip-step-btn" type="button" class="secondary-btn" data-i18n="btn.skip">Skip to result</button>
         </div>
         <ol id="trace-list" class="trace-list"></ol>
       </section>
 
       <section class="panel">
-        <h2>Statistics</h2>
+        <h2 data-i18n="stats.title">Statistics</h2>
         <dl id="stats" class="stats"></dl>
       </section>
 
       <div class="two-col">
         <section class="panel">
-          <h2>Holes</h2>
+          <h2 data-i18n="holes.title">Holes</h2>
           <table class="data-table">
-            <thead><tr><th>Start</th><th>Size</th><th>End</th></tr></thead>
+            <thead><tr><th data-i18n="th.start">Start</th><th data-i18n="th.size">Size</th><th data-i18n="th.end">End</th></tr></thead>
             <tbody id="hole-table"></tbody>
           </table>
         </section>
         <section class="panel">
-          <h2>Wait queue <small>(strict FIFO)</small></h2>
+          <h2 data-i18n-html="queue.titleHtml">Wait queue <small>(strict FIFO)</small></h2>
           <ol id="wait-queue" class="queue-list"></ol>
         </section>
       </div>
 
       <section class="panel">
-        <h2>Event log</h2>
+        <h2 data-i18n="log.title">Event log</h2>
         <ul id="event-log" class="log-list" aria-live="polite"></ul>
       </section>
     </section>
@@ -134,20 +144,20 @@
   <!-- ============ Comparison mode ============ -->
   <main id="tab-compare" class="compare-layout" hidden>
     <section class="panel">
-      <h2>Same workload, four algorithms</h2>
-      <p class="hint">Uses the memory size, OS size and unit from the Simulator tab. Every algorithm gets exactly the same list of requests and frees.</p>
+      <h2 data-i18n="cmp.title">Same workload, four algorithms</h2>
+      <p class="hint" data-i18n="cmp.hint">Uses the memory size, OS size and unit from the Simulator tab. Every algorithm gets exactly the same list of requests and frees.</p>
       <div class="field-row">
-        <label>Seed <input id="cmp-seed" type="number" min="1" step="1" value="42" /></label>
-        <label>Ops <input id="cmp-count" type="number" min="1" max="500" step="1" value="40" /></label>
-        <label>Max size (K) <input id="cmp-max" type="number" min="1" step="1" value="30" /></label>
-        <button id="cmp-run-btn" type="button">Run comparison</button>
+        <label><span data-i18n="lbl.seed">Seed</span> <input id="cmp-seed" type="number" min="1" step="1" value="42" /></label>
+        <label><span data-i18n="lbl.ops">Ops</span> <input id="cmp-count" type="number" min="1" max="500" step="1" value="40" /></label>
+        <label><span data-i18n="lbl.maxSize">Max size (K)</span> <input id="cmp-max" type="number" min="1" step="1" value="30" /></label>
+        <button id="cmp-run-btn" type="button" data-i18n="btn.cmpRun">Run comparison</button>
       </div>
       <div class="button-row cmp-steps">
-        <button id="cmp-first-btn" type="button" class="secondary-btn" disabled>⏮ Start</button>
-        <button id="cmp-prev-btn" type="button" class="secondary-btn" disabled>◀ Prev</button>
-        <button id="cmp-play-btn" type="button" disabled>▶ Play</button>
-        <button id="cmp-next-btn" type="button" class="secondary-btn" disabled>Next ▶</button>
-        <button id="cmp-last-btn" type="button" class="secondary-btn" disabled>End ⏭</button>
+        <button id="cmp-first-btn" type="button" class="secondary-btn" disabled data-i18n="btn.cmpFirst">⏮ Start</button>
+        <button id="cmp-prev-btn" type="button" class="secondary-btn" disabled data-i18n="btn.cmpPrev">◀ Prev</button>
+        <button id="cmp-play-btn" type="button" disabled data-i18n="cmp.play">▶ Play</button>
+        <button id="cmp-next-btn" type="button" class="secondary-btn" disabled data-i18n="btn.cmpNext">Next ▶</button>
+        <button id="cmp-last-btn" type="button" class="secondary-btn" disabled data-i18n="btn.cmpLast">End ⏭</button>
         <span id="cmp-step-label" class="cmp-step-label">Press "Run comparison".</span>
       </div>
     </section>
@@ -155,19 +165,50 @@
     <section id="cmp-maps" class="compare-grid"></section>
 
     <section class="panel">
-      <h2>Final results <small>(best value in each column is highlighted)</small></h2>
+      <h2 data-i18n-html="cmp.resultsHtml">Final results <small>(best value in each column is highlighted)</small></h2>
       <table class="data-table compare-table">
         <thead>
-          <tr><th>Algorithm</th><th>External frag.</th><th>Failed requests</th><th>Largest hole</th><th>Holes</th><th>Still waiting</th></tr>
+          <tr><th data-i18n="th.alg">Algorithm</th><th data-i18n="th.ext">External frag.</th><th data-i18n="th.failed">Failed requests</th><th data-i18n="th.largest">Largest hole</th><th data-i18n="th.holes">Holes</th><th data-i18n="th.waiting">Still waiting</th></tr>
         </thead>
         <tbody id="cmp-table"></tbody>
       </table>
     </section>
   </main>
 
-  <!-- Plain scripts (no type="module") so the page works when opened straight from disk. Order matters. -->
+  <!-- ============ Side documentation (filled by js/help.js from js/docs-content.js) ============ -->
+  <aside id="docs-panel" class="docs-panel" hidden aria-labelledby="docs-title">
+    <div class="docs-head">
+      <h2 id="docs-title" data-i18n="docs.title">Learn the concepts</h2>
+      <button id="docs-close" type="button" class="secondary-btn" data-i18n="docs.close">Close</button>
+    </div>
+    <nav id="docs-toc" class="docs-toc" aria-labelledby="docs-toc-title">
+      <h3 id="docs-toc-title" data-i18n="docs.contents">Contents</h3>
+      <ol id="docs-toc-list"></ol>
+    </nav>
+    <div id="docs-body" class="docs-body"></div>
+  </aside>
+
+  <!-- ============ Quick guide card (filled by js/help.js) ============ -->
+  <div id="tour" class="tour" role="dialog" aria-labelledby="tour-title" hidden>
+    <div class="tour-top">
+      <span id="tour-counter" class="tour-counter"></span>
+      <button id="tour-close" type="button" class="tour-x" data-i18n-aria="tour.close" aria-label="Close the guide">×</button>
+    </div>
+    <h2 id="tour-title"></h2>
+    <p id="tour-body"></p>
+    <div class="button-row">
+      <button id="tour-back" type="button" class="secondary-btn" data-i18n="tour.back">Back</button>
+      <button id="tour-next" type="button" data-i18n="tour.next">Next</button>
+    </div>
+  </div>
+
+  <!-- Plain scripts (no type="module") so the page works when opened straight from disk. Order matters:
+       i18n first (everything else uses it), the allocator and drawing code next, then help, then main. -->
+  <script src="js/i18n.js"></script>
   <script src="js/allocator.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/docs-content.js"></script>
+  <script src="js/help.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

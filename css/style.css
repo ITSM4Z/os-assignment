@@ -13,6 +13,13 @@ body {
   line-height: 1.4;
 }
 
+/* Arabic: fonts with good Arabic shapes, and a little more line height for the marks above and below */
+:lang(ar) body,
+body:lang(ar) {
+  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif;
+  line-height: 1.6;
+}
+
 h1 {
   margin: 0 0 6px;
   font-size: 24px;
@@ -225,6 +232,11 @@ button.secondary-btn:hover:not(:disabled) {
   top: 12px;
 }
 
+/* Room beside the map for the Next-fit cursor label, so it never covers the panels next to it */
+.map-holder {
+  padding-inline-end: 74px;
+}
+
 /* Column of rows; each row = [start address][block]. Height is shared out by block size. */
 .memory-map {
   display: flex;
@@ -255,8 +267,8 @@ button.secondary-btn:hover:not(:disabled) {
 /* Start address, aligned with the top edge of its block */
 .address-label {
   flex: 0 0 52px;
-  padding-right: 8px;
-  text-align: right;
+  padding-inline-end: 8px;
+  text-align: end;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
   color: #475569;
@@ -385,11 +397,11 @@ button.secondary-btn:hover:not(:disabled) {
   outline-offset: -3px;
 }
 
-/* Next-fit cursor: an arrow on the right edge of the map */
+/* Next-fit cursor: an arrow on the outer edge of the map (right in English, left in Arabic) */
 .cursor-marker {
   position: absolute;
-  left: 100%;
-  margin-left: 6px;
+  inset-inline-start: 100%;
+  margin-inline-start: 6px;
   transform: translateY(-50%);
   white-space: nowrap;
   font-size: 11px;
@@ -400,7 +412,7 @@ button.secondary-btn:hover:not(:disabled) {
 
 .memory-map--compact .cursor-marker {
   font-size: 9px;
-  margin-left: 2px;
+  margin-inline-start: 2px;
 }
 
 /* Legend under the map */
@@ -409,7 +421,8 @@ button.secondary-btn:hover:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  margin: 18px 0 0 52px;
+  margin: 18px 0 0;
+  margin-inline-start: 52px;
   font-size: 12px;
   color: #475569;
 }
@@ -418,7 +431,7 @@ button.secondary-btn:hover:not(:disabled) {
   display: inline-block;
   width: 14px;
   height: 14px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   border-radius: 3px;
   border: 1px solid #94a3b8;
 }
@@ -428,6 +441,7 @@ button.secondary-btn:hover:not(:disabled) {
 .swatch--hole { background-color: #f8fafc; border-style: dashed; border-color: #64748b; }
 .swatch--inspected { background-color: #fef3c7; border-color: #f59e0b; }
 .swatch--candidate { background-color: #e0f2fe; border-color: #0284c7; }
+.swatch--leader { background-color: #ecfdf5; border-style: dashed; border-color: #16a34a; }
 .swatch--chosen { background-color: #dcfce7; border-color: #16a34a; }
 
 /* ---------- Step-through panel ---------- */
@@ -519,7 +533,7 @@ button.secondary-btn:hover:not(:disabled) {
 .data-table td {
   padding: 5px 8px;
   border-bottom: 1px solid #e2e8f0;
-  text-align: left;
+  text-align: start;
 }
 
 .data-table thead th {
@@ -539,13 +553,13 @@ button.secondary-btn:hover:not(:disabled) {
 
 .queue-list {
   margin: 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
   font-size: 13px;
 }
 
 .queue-list .empty {
   list-style: none;
-  margin-left: -20px;
+  margin-inline-start: -20px;
 }
 
 .queue-item {
@@ -567,14 +581,15 @@ button.secondary-btn:hover:not(:disabled) {
 }
 
 .log-item {
-  padding: 6px 8px 6px 10px;
-  border-left: 3px solid #94a3b8;
+  padding-block: 6px;
+  padding-inline: 10px 8px;
+  border-inline-start: 3px solid #94a3b8;
   border-bottom: 1px solid #f1f5f9;
 }
 
-.log-item--ok { border-left-color: #16a34a; }
-.log-item--wait { border-left-color: #f59e0b; }
-.log-item--error { border-left-color: #dc2626; color: #991b1b; }
+.log-item--ok { border-inline-start-color: #16a34a; }
+.log-item--wait { border-inline-start-color: #f59e0b; }
+.log-item--error { border-inline-start-color: #dc2626; color: #991b1b; }
 
 /* ---------- Comparison mode ---------- */
 
@@ -593,7 +608,7 @@ button.secondary-btn:hover:not(:disabled) {
 .cmp-step-label {
   font-size: 14px;
   font-weight: 600;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .compare-grid {
@@ -612,7 +627,8 @@ button.secondary-btn:hover:not(:disabled) {
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  padding: 12px 44px 12px 10px; /* right padding leaves room for the Next-fit cursor label */
+  padding-block: 12px;
+  padding-inline: 10px 58px; /* end padding leaves room for the Next-fit cursor label */
 }
 
 .compare-col h3 {
@@ -640,4 +656,274 @@ button.secondary-btn:hover:not(:disabled) {
 
 .compare-table th[scope="row"] {
   font-weight: 600;
+}
+
+/* ---------- Toolbar: guide, documentation, language ---------- */
+
+.header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+
+.header-top h1 {
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lang-btn {
+  min-width: 92px;
+}
+
+/* ---------- Side documentation panel ---------- */
+
+.docs-panel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 40;
+  width: min(460px, 94vw);
+  overflow-y: auto;
+  padding: 18px 20px 40px;
+  background-color: #ffffff;
+  border-inline-start: 1px solid #cbd5e1;
+  box-shadow: 0 0 28px rgba(15, 23, 42, 0.18);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* On wide screens, make room for the panel instead of covering the simulator */
+@media (min-width: 1500px) {
+  body.docs-open {
+    padding-inline-end: 484px;
+  }
+}
+
+.docs-head {
+  position: sticky;
+  top: -18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -18px -20px 12px;
+  padding: 14px 20px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.docs-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.docs-toc {
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+}
+
+.docs-toc h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.docs-toc ol {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.docs-toc a {
+  color: #1d4ed8;
+}
+
+.docs-section {
+  padding-top: 6px;
+  scroll-margin-top: 64px;
+}
+
+.docs-section h3 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.docs-section h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+
+.docs-section p,
+.docs-section ul,
+.docs-section ol {
+  margin: 0 0 10px;
+}
+
+.docs-section ul,
+.docs-section ol {
+  padding-inline-start: 22px;
+}
+
+.docs-section li {
+  margin-bottom: 6px;
+}
+
+.docs-key {
+  padding: 10px 12px;
+  border-inline-start: 4px solid #0f172a;
+  background-color: #f8fafc;
+  font-weight: 600;
+}
+
+.docs-formula {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  text-align: center;
+}
+
+.docs-example {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.docs-note {
+  color: #475569;
+  font-style: italic;
+}
+
+.docs-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.docs-table th,
+.docs-table td {
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+  text-align: start;
+  vertical-align: top;
+}
+
+.docs-table thead th {
+  background-color: #f1f5f9;
+}
+
+.docs-diff li {
+  padding-inline-start: 2px;
+}
+
+.try-btn {
+  margin: 2px 0 6px;
+  padding: 5px 10px;
+  font-size: 13px;
+  background-color: #ffffff;
+  color: #6d28d9;
+  border-color: #7c3aed;
+}
+
+.try-btn:hover:not(:disabled) {
+  background-color: #f5f3ff;
+}
+
+/* ---------- Quick guide (tour) ---------- */
+
+.tour {
+  position: fixed;
+  bottom: 20px;
+  z-index: 50;
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px 16px;
+  background-color: #ffffff;
+  border: 2px solid #7c3aed;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  font-size: 14px;
+}
+
+/* The card sits on the side away from what it describes (set by help.js) */
+.tour--left { left: 20px; }
+.tour--right { right: 20px; }
+.tour--center {
+  left: 50%;
+  bottom: auto;
+  top: 30%;
+  transform: translateX(-50%);
+}
+
+.tour h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: #4c1d95;
+}
+
+.tour p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.tour-counter {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d28d9;
+}
+
+.tour-x {
+  padding: 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+  background-color: transparent;
+  color: #475569;
+  border-color: transparent;
+}
+
+.tour-x:hover:not(:disabled) {
+  background-color: #f1f5f9;
+}
+
+/* The part of the page the current tour step is about */
+.tour-target {
+  outline: 3px solid #7c3aed;
+  outline-offset: 4px;
+  border-radius: 8px;
+  animation: tour-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+  50% { box-shadow: 0 0 0 8px rgba(124, 58, 237, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-target,
+  .memory-block--new {
+    animation: none;
+  }
 }

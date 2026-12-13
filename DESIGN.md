@@ -18,6 +18,9 @@ css/style.css                                                                  (
 js/allocator.js       pure logic, defines one global: Allocator                (Member A)
 js/ui.js              drawing, step-through animation, comparison view         (Member B)
 js/main.js            holds the current state, wires buttons to Allocator + UI (Maz)
+js/i18n.js            all on-screen text in English and Arabic; the language switch (Maz)
+js/help.js            quick guide tour and side documentation panel             (Maz)
+js/docs-content.js    side documentation text, English and Arabic              (Maz)
 tests/tests.html      open in a browser; runs tests/allocator.test.js          (Member A)
 ```
 
@@ -144,3 +147,8 @@ On the slide 9.18 state above, `allocate(state, 'P7', 14, algorithm)`:
 | Stats: used/free, largest hole, external fragmentation %, internal fragmentation, failed requests, holes : processes ratio (≈ 0.5 means the 50-percent rule) | Shows the concept correctly |
 | Event log in plain sentences ("P7 placed in 16K hole, 2K left") | Clarity for the demo |
 | Comparison mode: one seed, four small memory maps side by side, stepped together, plus a final-stats table (external fragmentation %, failed requests, largest hole, holes) | Visual demonstration |
+| Quick guide tour, side documentation (theory and differences from the slides), English / Arabic switch | Clarity for students |
+
+## Text and languages
+
+Every string the page shows lives in `js/i18n.js`, in English and Arabic, and is read with `I18N.t(key, params)`. Static text in `index.html` is marked `data-i18n="key"`. The event log stores each entry as a function that builds its sentence, so switching language rebuilds the whole log. Arabic switches the page to right-to-left; the CSS uses logical properties (`margin-inline-start`, `text-align: start`) so the layout mirrors. Algorithm names, process IDs and sizes (14K) stay in English in both languages, matching the slides. `allocator.js` has no text and is unchanged.

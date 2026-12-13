@@ -13,13 +13,13 @@ const MemoryUI = (() => {
     worst: 'Worst-fit',
   };
 
-  // One-line explanation of each algorithm, shown next to the selector.
-  const ALGORITHM_HINTS = {
-    first: 'Scans from the start of memory and takes the first hole that is big enough.',
-    next: 'Like First-fit, but starts scanning where the last allocation ended (the cursor) and wraps around.',
-    best: 'Scans every hole and takes the smallest one that is big enough (smallest leftover).',
-    worst: 'Scans every hole and takes the largest one (largest leftover).',
-  };
+  // Shortcut for the translation lookup (js/i18n.js).
+  const t = I18N.t;
+
+  /** One-line explanation of an algorithm, shown next to the selector, in the current language. */
+  function algorithmHint(alg) {
+    return t('alg.hint.' + alg);
+  }
 
   /**
    * Picks a soft background colour for a process from its ID, so the same process
@@ -59,7 +59,7 @@ const MemoryUI = (() => {
       if (block.pid === options.flashPid) blockEl.classList.add('memory-block--new');
       if (typeof options.onBlockClick === 'function') {
         blockEl.classList.add('memory-block--clickable');
-        blockEl.title = 'Click to select ' + block.pid + ' for freeing';
+        blockEl.title = t('block.clickTitle', { pid: block.pid });
         blockEl.addEventListener('click', () => options.onBlockClick(block));
       }
     }
@@ -80,9 +80,9 @@ const MemoryUI = (() => {
     // One short line: "P1 · 6K" or "Hole · 16K". With a unit > 1 it also shows the used part.
     const labelEl = document.createElement('span');
     labelEl.className = 'block-label';
-    let text = (isHole ? 'Hole' : block.pid) + ' · ' + block.size + 'K';
+    let text = (isHole ? t('block.hole') : block.pid) + ' · ' + block.size + 'K';
     if (!isHole && !isOS && typeof block.requested === 'number' && block.requested < block.size) {
-      text += ' (' + block.requested + 'K used)';
+      text += t('block.used', { n: block.requested });
     }
     labelEl.textContent = text;
     blockEl.appendChild(labelEl);
@@ -108,7 +108,7 @@ const MemoryUI = (() => {
     const mapEl = document.createElement('div');
     mapEl.className = 'memory-map' + (opts.compact ? ' memory-map--compact' : '');
     mapEl.setAttribute('role', 'img');
-    mapEl.setAttribute('aria-label', 'Memory map, ' + state.totalSize + 'K total');
+    mapEl.setAttribute('aria-label', t('map.aria', { total: state.totalSize }));
 
     state.blocks.forEach((block, index) => {
       const rowEl = document.createElement('div');
@@ -134,8 +134,8 @@ const MemoryUI = (() => {
         const markerEl = document.createElement('span');
         markerEl.className = 'cursor-marker';
         markerEl.style.top = ((cursor - block.start) / block.size) * 100 + '%';
-        markerEl.textContent = '◀ cursor ' + cursor + 'K';
-        markerEl.title = 'Next-fit starts its next search here';
+        markerEl.textContent = t('cursor.label', { n: cursor });
+        markerEl.title = t('cursor.title');
         blockEl.appendChild(markerEl);
       }
 
@@ -179,25 +179,21 @@ const MemoryUI = (() => {
       }
     }
 
-    let text = 'Step ' + (index + 1) + ' of ' + entries.length + ': hole at ' + entry.start + 'K (' + entry.size + 'K) ';
+    let text = t('trace.head', { i: index + 1, n: entries.length, start: entry.start, size: entry.size });
     const highlight = {};
 
     if (!entry.fits) {
-      text += 'is too small for ' + needed + 'K. Skip it.';
+      text += t('trace.tooSmall', { need: needed });
       highlight.inspected = entry.start;
     } else if (!scansAll) {
-      text += 'is big enough. ' + name + ' stops at the first hole that fits, so it is chosen.';
+      text += t('trace.firstFits', { alg: name });
       highlight.chosen = entry.start;
     } else if (leader === entry) {
-      text += alg === 'best'
-        ? 'fits, and it is the smallest fitting hole so far.'
-        : 'fits, and it is the largest hole so far.';
+      text += t(alg === 'best' ? 'trace.bestLeads' : 'trace.worstLeads');
       highlight.candidate = entry.start;
     } else {
-      text += alg === 'best'
-        ? 'fits, but it is bigger than the best so far (' + leader.size + 'K).'
-        : 'fits, but it is smaller than the largest so far (' + leader.size + 'K).';
-      if (!isLast) text += ' Keep looking.';
+      text += t(alg === 'best' ? 'trace.bestBehind' : 'trace.worstBehind', { n: leader.size });
+      if (!isLast) text += t('trace.keepLooking');
       highlight.candidate = entry.start;
     }
 
@@ -209,11 +205,10 @@ const MemoryUI = (() => {
     // After the last hole, say the result.
     if (isLast) {
       if (traceData.chosen === null || traceData.chosen === undefined) {
-        text += ' No hole is big enough, so ' + traceData.pid + ' must wait in the queue.';
+        text += t('trace.noneFits', { pid: traceData.pid });
       } else if (scansAll) {
         const chosenEntry = entries.find((e) => e.start === traceData.chosen);
-        text += ' All holes checked: ' + name + ' picks the ' + chosenEntry.size + 'K hole at ' +
-          traceData.chosen + 'K (' + (chosenEntry.size - needed) + 'K left over).';
+        text += t('trace.picked', { alg: name, size: chosenEntry.size, at: traceData.chosen, left: chosenEntry.size - needed });
         highlight.chosen = traceData.chosen;
         delete highlight.leader;
         if (highlight.candidate === traceData.chosen) delete highlight.candidate;
@@ -268,20 +263,20 @@ const MemoryUI = (() => {
     }
 
     /**
-     * Updates the status text, buttons, trace list and map highlight.
+     * Updates the status text, buttons and trace list. Returns the map highlight for the current step.
      */
-    function syncView() {
+    function syncText() {
       let highlight = null;
       const needText = data.neededSize !== data.requestSize
-        ? data.requestSize + 'K (rounded up to ' + data.neededSize + 'K)'
+        ? t('trace.needRounded', { size: data.requestSize, n: data.neededSize })
         : data.requestSize + 'K';
 
       if (currentIndex < 0) {
-        let intro = name + ' for ' + data.pid + ', ' + needText + '. ';
+        let intro = t('trace.intro', { alg: name, pid: data.pid, need: needText });
         if (data.algorithm === 'next' && typeof data.cursor === 'number') {
-          intro += 'The search starts at the cursor (' + data.cursor + 'K) and wraps around. ';
+          intro += t('trace.cursorStart', { cursor: data.cursor });
         }
-        intro += 'Click "Next step" to look at the first hole.';
+        intro += t('trace.clickNext');
         if (statusEl) statusEl.textContent = intro;
       } else {
         const step = describeStep(data, currentIndex);
@@ -291,11 +286,19 @@ const MemoryUI = (() => {
 
       if (nextBtnEl) {
         const atEnd = currentIndex >= entries.length - 1;
-        nextBtnEl.textContent = atEnd ? 'Apply result' : 'Next step';
+        nextBtnEl.textContent = t(atEnd ? 'btn.apply' : 'btn.next');
         nextBtnEl.disabled = false;
       }
 
       renderTraceList();
+      return highlight;
+    }
+
+    /**
+     * Updates the text and redraws the map with the current step highlighted.
+     */
+    function syncView() {
+      const highlight = syncText();
       const opts = Object.assign({}, mapOptions || {}, { highlight: highlight });
       drawMemoryMap(mapContainerEl, state, opts);
     }
@@ -347,6 +350,16 @@ const MemoryUI = (() => {
       nextStep: nextStep,
       resetSteps: resetSteps,
       finish: finish,
+      // Redraws the current step after a language switch. Once finished, only the text is redrawn:
+      // the map already shows the new state, not the one this step-through started from.
+      refresh: () => {
+        if (finished) {
+          syncText();
+          if (nextBtnEl) nextBtnEl.disabled = true;
+        } else {
+          syncView();
+        }
+      },
       getCurrentIndex: () => currentIndex,
     };
   }
@@ -363,7 +376,7 @@ const MemoryUI = (() => {
       const td = document.createElement('td');
       td.colSpan = 3;
       td.className = 'empty';
-      td.textContent = 'No holes: memory is full.';
+      td.textContent = t('holes.empty');
       tr.appendChild(td);
       tbodyEl.appendChild(tr);
       return;
@@ -388,14 +401,14 @@ const MemoryUI = (() => {
     if (state.waitQueue.length === 0) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = 'Nobody is waiting.';
+      li.textContent = t('queue.empty');
       listEl.appendChild(li);
       return;
     }
     state.waitQueue.forEach((item, i) => {
       const li = document.createElement('li');
       li.className = 'queue-item' + (i === 0 ? ' queue-item--head' : '');
-      li.textContent = (i === 0 ? 'HEAD: ' : '') + item.pid + ' needs ' + item.size + 'K';
+      li.textContent = t('queue.item', { head: i === 0 ? t('queue.head') : '', pid: item.pid, size: item.size });
       listEl.appendChild(li);
     });
   }
@@ -407,16 +420,13 @@ const MemoryUI = (() => {
     if (!containerEl) return;
     const ratio = s.processCount === 0 ? '–' : (s.holeCount / s.processCount).toFixed(2);
     const rows = [
-      ['Used / free', s.used + 'K / ' + s.free + 'K', ''],
-      ['Largest hole', s.largestHole + 'K', 'The biggest request that can be placed right now.'],
-      ['External fragmentation', s.externalFragPct + '%',
-        "Share of free memory that is not in the largest hole, so it can't be used for one big request."],
-      ['Internal fragmentation', s.internalFrag + 'K',
-        'Space given to processes but not used (from rounding up to the allocation unit).'],
-      ['Holes : processes', s.holeCount + ' : ' + s.processCount + ' (' + ratio + ')',
-        '50-percent rule: after many requests, expect about 1 hole for every 2 processes (≈ 0.5).'],
-      ['Failed requests', String(s.failedCount), 'Requests that found no big-enough hole and had to wait.'],
-      ['Waiting', String(s.queueLength), ''],
+      [t('stats.used'), s.used + 'K / ' + s.free + 'K', ''],
+      [t('stats.largest'), s.largestHole + 'K', t('stats.largestNote')],
+      [t('stats.ext'), s.externalFragPct + '%', t('stats.extNote')],
+      [t('stats.int'), s.internalFrag + 'K', t('stats.intNote')],
+      [t('stats.ratio'), s.holeCount + ' : ' + s.processCount + ' (' + ratio + ')', t('stats.ratioNote')],
+      [t('stats.failed'), String(s.failedCount), t('stats.failedNote')],
+      [t('stats.waiting'), String(s.queueLength), ''],
     ];
     containerEl.innerHTML = '';
     rows.forEach(([label, value, note]) => {
@@ -438,7 +448,8 @@ const MemoryUI = (() => {
 
   /**
    * Shows the event log, newest first. entries = [{ text, kind }] where kind is
-   * 'ok' | 'wait' | 'error' | 'info'.
+   * 'ok' | 'wait' | 'error' | 'info'. text may be a function that returns the sentence,
+   * so old entries are rebuilt in the new language after a switch.
    */
   function renderLog(listEl, entries) {
     if (!listEl) return;
@@ -446,7 +457,8 @@ const MemoryUI = (() => {
     for (let i = entries.length - 1; i >= 0; i--) {
       const li = document.createElement('li');
       li.className = 'log-item log-item--' + (entries[i].kind || 'info');
-      li.textContent = entries[i].text;
+      const text = entries[i].text;
+      li.textContent = typeof text === 'function' ? text() : text;
       listEl.appendChild(li);
     }
   }
@@ -481,8 +493,9 @@ const MemoryUI = (() => {
 
       const mini = document.createElement('p');
       mini.className = 'compare-mini';
-      mini.textContent = 'Ext. frag ' + col.stats.externalFragPct + '% · largest hole ' +
-        col.stats.largestHole + 'K · waiting ' + col.stats.queueLength;
+      mini.textContent = t('cmp.mini', {
+        ext: col.stats.externalFragPct, largest: col.stats.largestHole, waiting: col.stats.queueLength,
+      });
       colEl.appendChild(mini);
 
       containerEl.appendChild(colEl);
@@ -530,7 +543,7 @@ const MemoryUI = (() => {
 
   return {
     ALGORITHM_NAMES,
-    ALGORITHM_HINTS,
+    algorithmHint,
     drawMemoryMap,
     createStepThrough,
     renderHoleTable,

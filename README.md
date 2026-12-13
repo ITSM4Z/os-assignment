@@ -12,6 +12,12 @@ Open `index.html` in a browser (double-click works; no server or install needed)
   each request walks through the search one hole at a time before it is applied.
 - **Compare algorithms tab:** the same random workload runs under all four algorithms, side by side, with a
   final-results table.
+- **Quick guide:** a 10-step tour of the page. It opens on the first visit and again from the *Quick guide* button.
+- **Learn the concepts:** a side panel that explains the problem, the four algorithms, freeing and merging,
+  fragmentation, compaction, and where this simulator differs from the slides, with an English–Arabic glossary.
+  Each algorithm has a *Try it* button that runs the slide 9.18 example with it.
+- **العربية / English:** switches every label, message and the side panel between English and Arabic
+  (right-to-left). The choice is remembered. Algorithm names and sizes stay in English, as in the slides.
 
 ## Run the tests
 
@@ -26,6 +32,9 @@ Open `tests/tests.html` in a browser. It runs `tests/allocator.test.js` against 
 | `js/allocator.js` | Pure allocation logic (the global `Allocator`) | Member A |
 | `js/ui.js` | Drawing: memory map, step-through, tables, comparison view (the global `MemoryUI`) | Member B |
 | `js/main.js` | Holds the current state and wires the controls to `Allocator` and `MemoryUI` | Maz |
+| `js/i18n.js` | Every on-screen string in English and Arabic, and the language switch (the global `I18N`) | Maz |
+| `js/help.js` | Quick guide tour and the side documentation panel (the global `Help`) | Maz |
+| `js/docs-content.js` | Text of the side documentation, in English and Arabic | Maz |
 | `tests/tests.html`, `tests/allocator.test.js` | Allocator unit tests | Member A |
 | `DESIGN.md` | The agreed design contract | Group |
 | `PROMPT_LOG.md` | Prompts used with the LLM | Group |

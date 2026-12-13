@@ -5,6 +5,7 @@
  */
 (function () {
   const ALGORITHMS = ['first', 'next', 'best', 'worst'];
+  const t = I18N.t; // translation lookup (js/i18n.js)
 
   /**
    * Returns a fresh copy of the slide 9.18 example from DESIGN.md
@@ -42,13 +43,19 @@
   let busy = false;         // true while a step-through is running
   let compare = null;       // comparison mode data, see runComparison()
   let playTimer = null;
+  let stepper = null;       // the step-through on screen (running or finished), redrawn after a language switch
+  let stepTitle = null;     // function that builds the step-through title
+  let cmpMessage = null;    // function that builds the comparison label when there is no comparison yet
 
   /** Shortcut for document.getElementById. */
   function $(id) {
     return document.getElementById(id);
   }
 
-  /** Adds one sentence to the event log (keeps the last 300). */
+  /**
+   * Adds one sentence to the event log (keeps the last 300).
+   * text is a function that builds the sentence, so the log can be rebuilt in another language.
+   */
   function addLog(text, kind) {
     log.push({ text: text, kind: kind || 'info' });
     if (log.length > 300) log.shift();
@@ -112,14 +119,14 @@
     if (pids.length === 0) {
       const opt = document.createElement('option');
       opt.value = '';
-      opt.textContent = '(no processes)';
+      opt.textContent = t('free.none');
       select.appendChild(opt);
       return;
     }
     pids.forEach((pid) => {
       const opt = document.createElement('option');
       opt.value = pid;
-      opt.textContent = pid + ' (' + blockOf(state, pid).size + 'K at ' + blockOf(state, pid).start + 'K)';
+      opt.textContent = t('free.option', { pid: pid, size: blockOf(state, pid).size, start: blockOf(state, pid).start });
       select.appendChild(opt);
     });
     if (selectedPid && pids.indexOf(selectedPid) !== -1) select.value = selectedPid;
@@ -144,6 +151,7 @@
   /** Hides the step-through panel. */
   function hideStepPanel() {
     $('step-panel').hidden = true;
+    stepper = null;
   }
 
   /** Puts the next unused "P<n>" in the Process ID box. */
@@ -162,21 +170,22 @@
   /**
    * Reads total, OS and unit from the form. Returns null (and reports why) if they are invalid.
    * create() does not validate its inputs (pending group decision), so the form does.
+   * report() receives a function that builds the message in the current language.
    */
   function readSetup(report) {
     const total = readInt('total-size');
     const os = readInt('os-size');
     const unit = readInt('unit-size');
     if (!(total > 0)) {
-      report('Total memory must be a whole number above 0.');
+      report(() => t('err.total'));
       return null;
     }
     if (!(os >= 0) || os >= total) {
-      report('OS size must be a whole number from 0 up to less than total memory.');
+      report(() => t('err.os'));
       return null;
     }
     if (!(unit >= 1)) {
-      report('Allocation unit must be a whole number of at least 1.');
+      report(() => t('err.unit'));
       return null;
     }
     return { total: total, os: os, unit: unit };
@@ -188,8 +197,7 @@
     if (!setup) return;
     state = Allocator.create(setup.total, setup.os, setup.unit);
     log = [];
-    addLog('Memory reset: ' + setup.total + 'K total, OS ' + setup.os + 'K, allocation unit ' + setup.unit +
-      'K. One ' + (setup.total - setup.os) + 'K hole.', 'info');
+    addLog(() => t('log.reset', { total: setup.total, os: setup.os, unit: setup.unit, hole: setup.total - setup.os }), 'info');
     selectedPid = null;
     hideStepPanel();
     suggestNextPid();
@@ -204,8 +212,7 @@
     $('unit-size').value = 1;
     $('size-input').value = 14;
     log = [];
-    addLog('Loaded the slide 9.18 example: holes of 8K, 16K, 12K, 20K, 4K and 29K. The last allocated block is P2, ' +
-      'so the Next-fit cursor is at 50K. Request 14K with each algorithm and compare where it goes.', 'info');
+    addLog(() => t('log.example'), 'info');
     selectedPid = null;
     hideStepPanel();
     suggestNextPid();
@@ -214,19 +221,18 @@
 
   // ---------- Request ----------
 
-  /** Sentence for a rejected request. */
+  /** Sentence for a rejected request (as a function, so it can be rebuilt in another language). */
   function rejectText(pid, size, reason, before) {
-    if (reason === 'INVALID_SIZE') return 'Size must be a whole number above 0.';
+    if (reason === 'INVALID_SIZE') return () => t('err.size');
     if (reason === 'DUPLICATE_PID') {
-      if (before.waitQueue.some((q) => q.pid === pid)) return pid + ' is already waiting in the queue. Use a new process ID.';
-      return pid + ' is already in memory. Use a new process ID.';
+      const waiting = before.waitQueue.some((q) => q.pid === pid);
+      return () => t(waiting ? 'rej.dupQueue' : 'rej.dupMemory', { pid: pid });
     }
     if (reason === 'TOO_LARGE') {
       const os = blockOf(before, 'OS') ? blockOf(before, 'OS').size : 0;
-      return pid + ' (' + size + 'K) can never fit: only ' + (before.totalSize - os) +
-        'K of memory exists outside the OS. Rejected, not queued.';
+      return () => t('rej.tooLarge', { pid: pid, size: size, avail: before.totalSize - os });
     }
-    return pid + ' was rejected (' + reason + ').';
+    return () => t('rej.other', { pid: pid, reason: reason });
   }
 
   /** Request button. */
@@ -238,12 +244,12 @@
 
     // The form blocks bad input before it reaches the allocator (DESIGN.md edge cases).
     if (!pid) {
-      addLog('Type a process ID first.', 'error');
+      addLog(() => t('err.pid'), 'error');
       render();
       return;
     }
     if (!Number.isInteger(size) || size <= 0) {
-      addLog('Size must be a whole number above 0.', 'error');
+      addLog(() => t('err.size'), 'error');
       render();
       return;
     }
@@ -271,8 +277,9 @@
   function startStepThrough(before, res, pid, size, alg, apply) {
     setBusy(true);
     $('step-panel').hidden = false;
-    $('step-title').textContent = algName(alg) + ' search for ' + pid;
-    MemoryUI.createStepThrough({
+    stepTitle = () => t('step.titleFor', { alg: algName(alg), pid: pid });
+    $('step-title').textContent = stepTitle();
+    stepper = MemoryUI.createStepThrough({
       mapContainerEl: $('memory-map'),
       statusEl: $('step-status'),
       traceListEl: $('trace-list'),
@@ -304,27 +311,27 @@
     if (res.outcome === 'ALLOCATED') {
       const hole = res.trace.find((t) => t.start === res.chosen);
       const left = hole.size - needed;
-      addLog(pid + ' (' + size + 'K' + (needed !== size ? ', rounded up to ' + needed + 'K' : '') + ') placed in the ' +
-        hole.size + 'K hole at ' + res.chosen + 'K using ' + algName(alg) + ': ' +
-        (left > 0 ? left + 'K left as a smaller hole.' : 'exact fit, no hole left.'), 'ok');
+      const at = res.chosen;
+      addLog(() => t('log.placed', {
+        pid: pid,
+        size: size,
+        rounded: needed !== size ? t('log.roundedUp', { n: needed }) : '',
+        hole: hole.size,
+        at: at,
+        alg: algName(alg),
+        rest: left > 0 ? t('log.leftover', { n: left }) : t('log.exactFit'),
+      }), 'ok');
       flashPid = pid;
     } else if (res.reason === 'NO_HOLE') {
       const s = Allocator.stats(before);
-      let text = 'No hole is big enough for ' + pid + ' (' + needed + 'K); the largest is ' + s.largestHole +
-        'K. ' + pid + ' waits in the queue.';
-      if (s.free >= needed) {
-        text += ' There is ' + s.free + 'K free in total, but it is split into ' + s.holeCount +
-          ' holes: that is external fragmentation. Compaction would fix it.';
-      }
-      addLog(text, 'wait');
+      addLog(() => t('log.noHole', { pid: pid, needed: needed, largest: s.largestHole }) +
+        (s.free >= needed ? t('log.noHoleFrag', { free: s.free, holes: s.holeCount }) : ''), 'wait');
     } else {
       // QUEUE_NOT_EMPTY: strict FIFO, the new request goes to the back without searching.
       const head = before.waitQueue[0];
       const probe = Allocator.allocate(before, pid, size, alg); // would it fit right now?
-      addLog(pid + ' (' + size + 'K) joins the back of the queue behind ' + head.pid +
-        (probe.ok
-          ? ', even though a hole is big enough. Strict FIFO: nobody passes ' + head.pid + ' (' + head.size + 'K), which still does not fit.'
-          : '.'), 'wait');
+      addLog(() => t('log.joinQueue', { pid: pid, size: size, head: head.pid }) +
+        (probe.ok ? t('log.joinQueueFits', { head: head.pid, headSize: head.size }) : '.'), 'wait');
     }
 
     suggestNextPid();
@@ -341,15 +348,15 @@
     state = res.state;
     res.admitted.forEach((pid) => {
       const b = blockOf(state, pid);
-      addLog(pid + ' admitted from the queue into ' + b.start + 'K (' + b.size + 'K) using ' + algName(alg) + '.', 'ok');
+      addLog(() => t('log.admitted', { pid: pid, start: b.start, size: b.size, alg: algName(alg) }), 'ok');
     });
     if (res.admitted.length > 0) flashPid = res.admitted[res.admitted.length - 1];
     if (state.waitQueue.length > 0) {
       const head = state.waitQueue[0];
       const behind = state.waitQueue.length - 1;
-      addLog(head.pid + ' (' + head.size + 'K) is at the head of the queue and still does not fit (largest hole ' +
-        Allocator.stats(state).largestHole + 'K)' +
-        (behind > 0 ? ', so the ' + behind + ' process' + (behind > 1 ? 'es' : '') + ' behind it wait too (strict FIFO).' : '.'),
+      const largest = Allocator.stats(state).largestHole;
+      addLog(() => t('log.headBlocked', { pid: head.pid, size: head.size, largest: largest }) +
+        (behind === 0 ? '.' : behind === 1 ? t('log.behindOne') : t('log.behindMany', { n: behind })),
         'wait');
     }
   }
@@ -359,23 +366,24 @@
     if (busy) return;
     const pid = $('free-select').value;
     if (!pid) {
-      addLog('There is no process to free.', 'error');
+      addLog(() => t('err.noFree'), 'error');
       render();
       return;
     }
     const freedBlock = blockOf(state, pid);
     const res = Allocator.free(state, pid);
     if (!res.ok) {
-      addLog(res.reason === 'CANNOT_FREE_OS' ? 'The OS cannot be freed.' : pid + ' is not in memory.', 'error');
+      const reason = res.reason;
+      addLog(() => (reason === 'CANNOT_FREE_OS' ? t('err.freeOS') : t('err.notInMemory', { pid: pid })), 'error');
       render();
       return;
     }
     state = res.state;
     const m = res.mergedInto;
-    addLog(pid + ' freed (' + freedBlock.size + 'K at ' + freedBlock.start + 'K). ' +
+    addLog(() => t('log.freed', { pid: pid, size: freedBlock.size, start: freedBlock.start }) +
       (m.size > freedBlock.size
-        ? 'It merged with the neighbouring hole(s) into one ' + m.size + 'K hole at ' + m.start + 'K.'
-        : 'It becomes a ' + m.size + 'K hole.'), 'ok');
+        ? t('log.merged', { size: m.size, start: m.start })
+        : t('log.becomesHole', { size: m.size })), 'ok');
     selectedPid = null;
     hideStepPanel();
     admitAfterChange();
@@ -388,12 +396,14 @@
     const res = Allocator.compact(state);
     state = res.state;
     if (res.moved.length === 0) {
-      addLog('Nothing to move: memory is already compact.', 'info');
+      addLog(() => t('log.compactNone'), 'info');
     } else {
-      addLog('Compaction moved ' + res.moved.length + ' process' + (res.moved.length > 1 ? 'es' : '') + ': ' +
-        res.moved.map((mv) => mv.pid + ' ' + mv.from + 'K→' + mv.to + 'K').join(', ') +
-        '. All free memory is now one ' + Allocator.stats(state).largestHole + 'K hole' +
-        (state.nextFitCursor !== undefined ? ', and the Next-fit cursor is reset to ' + state.nextFitCursor + 'K.' : '.'), 'ok');
+      const n = res.moved.length;
+      const list = res.moved.map((mv) => mv.pid + ' ' + mv.from + 'K→' + mv.to + 'K').join(', ');
+      const hole = Allocator.stats(state).largestHole;
+      const cursor = state.nextFitCursor;
+      addLog(() => t(n > 1 ? 'log.compactMany' : 'log.compactOne', { n: n, list: list, hole: hole }) +
+        (cursor !== undefined ? t('log.compactCursor', { cursor: cursor }) : '.'), 'ok');
     }
     hideStepPanel();
     admitAfterChange();
@@ -404,32 +414,38 @@
 
   /**
    * Turns one step from Allocator.run() into a sentence.
-   * Returns { text, short, kind, flashPid }.
+   * Returns { text, short, kind, flashPid }; text is a function so the log can switch language.
    */
   function describeRunStep(op, step, prevState) {
+    const pid = op.pid;
     if (op.op === 'request') {
+      const size = op.size;
       if (step.outcome === 'ALLOCATED') {
-        const b = blockOf(step.state, op.pid);
-        return { text: op.pid + ' requests ' + op.size + 'K → placed at ' + b.start + 'K.',
-          short: op.pid + ' placed at ' + b.start + 'K', kind: 'ok', flashPid: op.pid };
+        const at = blockOf(step.state, pid).start;
+        return { text: () => t('run.placed', { pid: pid, size: size, at: at }),
+          short: t('run.placedShort', { pid: pid, at: at }), kind: 'ok', flashPid: pid };
       }
       if (step.outcome === 'QUEUED') {
-        return { text: op.pid + ' requests ' + op.size + 'K → has to wait in the queue.',
-          short: op.pid + ' has to wait', kind: 'wait' };
+        return { text: () => t('run.queued', { pid: pid, size: size }),
+          short: t('run.queuedShort', { pid: pid }), kind: 'wait' };
       }
-      return { text: op.pid + ' requests ' + op.size + 'K → rejected (it can never fit).',
-        short: op.pid + ' rejected', kind: 'error' };
+      return { text: () => t('run.rejected', { pid: pid, size: size }),
+        short: t('run.rejectedShort', { pid: pid }), kind: 'error' };
     }
     // free
     if (step.outcome === 'FREED') {
-      const admitted = prevState.waitQueue.map((q) => q.pid).filter((pid) => blockOf(step.state, pid));
-      const extra = admitted.length ? '; admitted ' + admitted.join(', ') : '';
-      return { text: op.pid + ' is freed' + (admitted.length ? ', then ' + admitted.join(', ') + ' admitted from the queue.' : '.'),
-        short: op.pid + ' freed' + extra, kind: 'ok', flashPid: admitted[admitted.length - 1] };
+      const admitted = prevState.waitQueue.map((q) => q.pid).filter((p) => blockOf(step.state, p));
+      const list = admitted.join(', ');
+      return {
+        text: () => (admitted.length ? t('run.freedAdmitted', { pid: pid, list: list }) : t('run.freed', { pid: pid })),
+        short: admitted.length ? t('run.freedAdmittedShort', { pid: pid, list: list }) : t('run.freedShort', { pid: pid }),
+        kind: 'ok',
+        flashPid: admitted[admitted.length - 1],
+      };
     }
-    const waiting = prevState.waitQueue.some((q) => q.pid === op.pid);
-    return { text: 'Free ' + op.pid + ': not in memory (' + (waiting ? 'it is still waiting in the queue' : 'it was rejected') +
-      '), so nothing changes.', short: op.pid + ' not in memory', kind: 'info' };
+    const waiting = prevState.waitQueue.some((q) => q.pid === pid);
+    return { text: () => t('run.freeMissing', { pid: pid, why: t(waiting ? 'run.whyWaiting' : 'run.whyRejected') }),
+      short: t('run.freeMissingShort', { pid: pid }), kind: 'info' };
   }
 
   /** Reads seed / count / max size inputs. Returns null (and reports why) if invalid. */
@@ -438,15 +454,15 @@
     const count = readInt(countId);
     const max = readInt(maxId);
     if (!(seed >= 1)) {
-      report('Seed must be a whole number of at least 1.');
+      report(() => t('err.seed'));
       return null;
     }
     if (!(count >= 1 && count <= 500)) {
-      report('Number of operations must be from 1 to 500.');
+      report(() => t('err.count'));
       return null;
     }
     if (!(max >= 1)) {
-      report('Max size must be a whole number of at least 1.');
+      report(() => t('err.max'));
       return null;
     }
     return { seed: seed, count: count, max: max };
@@ -467,17 +483,15 @@
     const result = Allocator.run(start, workload, alg);
 
     log = [];
-    addLog('Random workload: seed ' + w.seed + ', ' + w.count + ' operations, sizes 1–' + w.max + 'K, replayed with ' +
-      algName(alg) + ' on empty memory.', 'info');
+    addLog(() => t('log.randomStart', { seed: w.seed, count: w.count, max: w.max, alg: algName(alg) }), 'info');
     let prev = start;
     result.steps.forEach((step, i) => {
       const d = describeRunStep(workload[i], step, prev);
-      addLog('#' + (i + 1) + ' ' + d.text, d.kind);
+      addLog(() => '#' + (i + 1) + ' ' + d.text(), d.kind);
       prev = step.state;
     });
     const s = Allocator.stats(result.finalState);
-    addLog('Done. External fragmentation ' + s.externalFragPct + '%, ' + s.failedCount + ' failed request(s), ' +
-      s.queueLength + ' still waiting.', 'info');
+    addLog(() => t('log.randomDone', { ext: s.externalFragPct, failed: s.failedCount, waiting: s.queueLength }), 'info');
 
     state = result.finalState;
     selectedPid = null;
@@ -490,14 +504,18 @@
 
   /** Short text for a workload operation. */
   function opText(op) {
-    return op.op === 'request' ? op.pid + ' requests ' + op.size + 'K' : op.pid + ' is freed';
+    return op.op === 'request' ? t('cmp.opRequest', { pid: op.pid, size: op.size }) : t('cmp.opFree', { pid: op.pid });
   }
 
   /** "Run comparison" button: replay one workload under all four algorithms. */
   function runComparison() {
     stopPlay();
     const label = $('cmp-step-label');
-    const report = (msg) => { label.textContent = msg; };
+    // An input error replaces the label until the next step is shown (the last comparison stays usable).
+    const report = (msg) => {
+      cmpMessage = msg;
+      label.textContent = msg();
+    };
     const setup = readSetup(report);
     if (!setup) return;
     const w = readWorkloadInputs('cmp-seed', 'cmp-count', 'cmp-max', report);
@@ -510,28 +528,37 @@
       runs[alg] = Allocator.run(start, workload, alg);
     });
     compare = { start: start, workload: workload, runs: runs, index: -1 };
-
-    MemoryUI.renderComparisonTable($('cmp-table'), ALGORITHMS.map((alg) => ({
-      algorithm: alg,
-      stats: Allocator.stats(runs[alg].finalState),
-    })));
+    cmpMessage = null;
     renderComparison();
   }
 
   /** Draws the four maps at the current comparison step. */
   function renderComparison() {
-    if (!compare) return;
+    if (!compare) {
+      $('cmp-step-label').textContent = cmpMessage ? cmpMessage() : t('cmp.press');
+      return;
+    }
     const i = compare.index;
     const n = compare.workload.length;
-    $('cmp-step-label').textContent = i < 0
-      ? 'Start: empty memory. ' + n + ' operations to replay.'
-      : 'Operation ' + (i + 1) + ' of ' + n + ': ' + opText(compare.workload[i]);
+    if (cmpMessage) {
+      $('cmp-step-label').textContent = cmpMessage();
+    } else {
+      $('cmp-step-label').textContent = i < 0
+        ? t('cmp.start', { n: n })
+        : t('cmp.opLabel', { i: i + 1, n: n, op: opText(compare.workload[i]) });
+    }
+
+    // The results table is redrawn here too, so its names follow a language switch.
+    MemoryUI.renderComparisonTable($('cmp-table'), ALGORITHMS.map((alg) => ({
+      algorithm: alg,
+      stats: Allocator.stats(compare.runs[alg].finalState),
+    })));
 
     const columns = ALGORITHMS.map((alg) => {
       const steps = compare.runs[alg].steps;
       const st = i < 0 ? compare.start : steps[i].state;
       const prev = i <= 0 ? compare.start : steps[i - 1].state;
-      const d = i < 0 ? { short: 'Ready', kind: 'info' } : describeRunStep(compare.workload[i], steps[i], prev);
+      const d = i < 0 ? { short: t('cmp.ready'), kind: 'info' } : describeRunStep(compare.workload[i], steps[i], prev);
       return {
         algorithm: alg,
         state: st,
@@ -554,6 +581,7 @@
   function goToStep(index) {
     if (!compare) return;
     compare.index = Math.max(-1, Math.min(compare.workload.length - 1, index));
+    cmpMessage = null;
     renderComparison();
   }
 
@@ -561,7 +589,7 @@
   function stopPlay() {
     if (playTimer) clearInterval(playTimer);
     playTimer = null;
-    $('cmp-play-btn').textContent = '▶ Play';
+    $('cmp-play-btn').textContent = t('cmp.play');
   }
 
   /** Play / Pause button: step all four maps together. */
@@ -573,7 +601,7 @@
       return;
     }
     if (compare.index >= compare.workload.length - 1) compare.index = -1;
-    $('cmp-play-btn').textContent = '⏸ Pause';
+    $('cmp-play-btn').textContent = t('cmp.pause');
     playTimer = setInterval(() => {
       if (compare.index >= compare.workload.length - 1) {
         stopPlay();
@@ -588,6 +616,7 @@
 
   /** Switches between the Simulator and Compare tabs. */
   function showTab(name) {
+    if (name !== 'single' && name !== 'compare') return;
     document.querySelectorAll('.tab').forEach((btn) => {
       btn.classList.toggle('tab--active', btn.dataset.tab === name);
     });
@@ -596,10 +625,28 @@
     if (name !== 'compare') stopPlay();
   }
 
+  // ---------- Language ----------
+
+  /** Redraws every piece of dynamic text after the language changes (static text is done by I18N). */
+  function onLanguageChange() {
+    $('algorithm-hint').textContent = MemoryUI.algorithmHint(currentAlgorithm());
+    $('cmp-play-btn').textContent = t(playTimer ? 'cmp.pause' : 'cmp.play');
+    render();
+    if (stepper) {
+      // render() drew the plain map; a running step-through redraws its highlight, a finished one its text.
+      $('step-title').textContent = stepTitle();
+      stepper.refresh();
+    } else {
+      $('step-title').textContent = t('step.panelTitle');
+    }
+    renderComparison();
+  }
+
   // ---------- Wiring ----------
 
   /** Connects every button and input, then draws the first screen. */
   function init() {
+    I18N.init(); // saved language (or English) first, so everything below is drawn in it
     $('reset-btn').addEventListener('click', onReset);
     $('example-btn').addEventListener('click', onLoadExample);
     $('request-btn').addEventListener('click', onRequest);
@@ -611,7 +658,7 @@
       render();
     });
     $('algorithm-select').addEventListener('change', () => {
-      $('algorithm-hint').textContent = MemoryUI.ALGORITHM_HINTS[currentAlgorithm()];
+      $('algorithm-hint').textContent = MemoryUI.algorithmHint(currentAlgorithm());
       render();
     });
     ['pid-input', 'size-input'].forEach((id) => {
@@ -631,8 +678,32 @@
       btn.addEventListener('click', () => showTab(btn.dataset.tab));
     });
 
-    $('algorithm-hint').textContent = MemoryUI.ALGORITHM_HINTS[currentAlgorithm()];
+    $('lang-btn').addEventListener('click', () => {
+      I18N.setLang(I18N.getLang() === 'ar' ? 'en' : 'ar');
+    });
+    I18N.onChange(onLanguageChange);
+
+    // "Try it" buttons in the side documentation ask for a ready-made slide 9.18 request.
+    document.addEventListener('sim:try-algorithm', (e) => tryAlgorithm(e.detail.algorithm));
+
+    $('algorithm-hint').textContent = MemoryUI.algorithmHint(currentAlgorithm());
     onLoadExample();
+    Help.init(); // last: the guide uses the tab buttons wired above
+  }
+
+  /**
+   * Loads the slide 9.18 example and starts a 14K request with `alg` in step mode,
+   * so a student reading about an algorithm can watch it straight away.
+   */
+  function tryAlgorithm(alg) {
+    if (ALGORITHMS.indexOf(alg) === -1) return;
+    if (busy && stepper) stepper.finish(); // apply a running step-through first
+    showTab('single');
+    onLoadExample();
+    $('algorithm-select').value = alg;
+    $('algorithm-hint').textContent = MemoryUI.algorithmHint(alg);
+    $('step-mode').checked = true;
+    onRequest();
   }
 
   init();
