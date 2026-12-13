@@ -147,9 +147,9 @@ On the slide 9.18 state above, `allocate(state, 'P7', 14, algorithm)`:
 | Step mode: Next-step button walks through `trace` | Visually shows how the search works |
 | Vertical memory map, holes dashed, addresses on the side | Visual demonstration |
 | Hole table + wait queue list (head marked) | Shows the concept correctly (slide 9.15) |
-| Stats: used/free, largest hole, external fragmentation %, internal fragmentation, failed requests, holes : processes ratio (≈ 0.5 means the 50-percent rule) | Shows the concept correctly |
+| Stats: used/free, largest hole, external fragmentation %, internal fragmentation, failed searches, holes : processes ratio (≈ 0.5 means the 50-percent rule) | Shows the concept correctly |
 | Event log in plain sentences ("P7 placed in 16K hole, 2K left") | Clarity for the demo |
-| Comparison mode: one seed, four small memory maps side by side, stepped together, plus a final-stats table (external fragmentation %, failed requests, largest hole, holes) | Visual demonstration |
+| Comparison mode: one seed, four small memory maps side by side, stepped together, plus a final-stats table (external fragmentation %, failed searches, largest hole, holes) | Visual demonstration |
 | Quick guide tour, side documentation (theory and differences from the slides), English / Arabic switch | Clarity for students |
 
 ## Colours and themes

@@ -107,7 +107,7 @@
       const b = blockOf('P6');
       ok(b, 'P6 not drawn');
       eq(Number(b.dataset.start), where[alg][0], 'P6 start');
-      ok(lastLog().includes('placed in the ' + where[alg][1] + 'K hole at ' + where[alg][0] + 'K'), 'log: ' + lastLog());
+      ok(lastLog().includes('in the ' + where[alg][1] + 'K hole at ' + where[alg][0] + 'K'), 'log: ' + lastLog());
       eq(holeRows().length, 6, 'leftover hole kept');
       eq($('pid-input').value, 'P7', 'next pid suggested');
     });
@@ -191,18 +191,18 @@
   });
 
   // ---------------------------------------------------------------- U7 wait queue
-  await test('U7', 'No hole for 40K: it waits, the log explains external fragmentation, failed requests = 1', () => {
+  await test('U7', 'No hole for 40K: it waits, the log explains external fragmentation, failed searches = 1', () => {
     request('BIG', 40, 'first', false);
-    eq(queueItems(), ['HEAD: BIG needs 40K']);
+    eq(queueItems(), ['Next in line: BIG needs 40K']);
     ok(lastLog().includes('external fragmentation'), 'log: ' + lastLog());
-    eq(stat('Failed requests'), '1');
+    eq(stat('Failed searches'), '1');
   });
   await test('U7', 'Strict FIFO: a 2K request behind BIG waits even though it fits, and the log says so', () => {
     request('BIG', 40, 'first', false);
     request('S', 2, 'first', false);
-    eq(queueItems(), ['HEAD: BIG needs 40K', 'S needs 2K']);
+    eq(queueItems(), ['Next in line: BIG needs 40K', 'S needs 2K']);
     ok(lastLog().includes('even though a hole is big enough'), 'log: ' + lastLog());
-    eq(stat('Failed requests'), '1', 'joining a non-empty queue is not a failed search');
+    eq(stat('Failed searches'), '1', 'joining a non-empty queue is not a failed search');
   });
   await test('U7', 'Freeing P4 is not enough for BIG: the log says the head still does not fit and who waits', () => {
     request('BIG', 40, 'first', false);
@@ -327,7 +327,7 @@
     await openCompare();
     const rows = Array.from(doc.querySelectorAll('#cmp-table tr')).map((r) => Array.from(r.children).slice(1).map((td) => td.textContent));
     const differing = rows[0].map((_, col) => new Set(rows.map((r) => r[col])).size > 1);
-    const same = ['External frag.', 'Failed requests', 'Largest hole', 'Holes', 'Still waiting'].filter((_, i) => !differing[i]);
+    const same = ['External fragmentation', 'Failed searches', 'Largest hole', 'Holes', 'Still waiting'].filter((_, i) => !differing[i]);
     ok(same.length <= 1, 'identical for all four algorithms: ' + same.join(', ') + ' (' + rows.map((r) => r.join('/')).join(' | ') + ')');
   });
 

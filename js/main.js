@@ -400,10 +400,11 @@
       addLog(() => t('log.compactNone'), 'info');
     } else {
       const n = res.moved.length;
-      const list = res.moved.map((mv) => mv.pid + ' ' + mv.from + 'K→' + mv.to + 'K').join(', ');
+      const moves = res.moved.map((mv) => mv.pid + ' ' + mv.from + 'K→' + mv.to + 'K');
       const hole = Allocator.stats(state).largestHole;
       const cursor = state.nextFitCursor;
-      addLog(() => t(n > 1 ? 'log.compactMany' : 'log.compactOne', { n: n, list: list, hole: hole }) +
+      // The list is joined inside the entry so its comma follows the current language.
+      addLog(() => t(n > 1 ? 'log.compactMany' : 'log.compactOne', { n: n, list: moves.join(t('list.sep')), hole: hole }) +
         (cursor !== undefined ? t('log.compactCursor', { cursor: cursor }) : '.'), 'ok');
     }
     hideStepPanel();
@@ -436,7 +437,7 @@
     // free
     if (step.outcome === 'FREED') {
       const admitted = prevState.waitQueue.map((q) => q.pid).filter((p) => blockOf(step.state, p));
-      const list = admitted.join(', ');
+      const list = admitted.join(t('list.sep'));
       return {
         text: () => (admitted.length ? t('run.freedAdmitted', { pid: pid, list: list }) : t('run.freed', { pid: pid })),
         short: admitted.length ? t('run.freedAdmittedShort', { pid: pid, list: list }) : t('run.freedShort', { pid: pid }),

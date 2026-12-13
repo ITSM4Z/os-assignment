@@ -12,7 +12,7 @@ const DOCS_CONTENT = {
       id: 'problem',
       title: 'The problem',
       html: `
-<p>Main memory is one long range of addresses. The operating system keeps the lowest part for itself, and user processes share the rest. In <strong>contiguous allocation</strong>, each process gets one block of consecutive addresses.</p>
+<p>Main memory is one long range of addresses. The operating system keeps the lowest addresses for itself (drawn at the top of the memory map), and user processes share the rest. In <strong>contiguous allocation</strong>, each process gets one block of consecutive addresses.</p>
 <p>Processes arrive and finish at different times, so free memory ends up split into <strong>holes</strong>: free blocks of different sizes scattered between processes. The OS keeps a table of the allocated partitions and of the holes (slide 9.15).</p>
 <p class="docs-key">The dynamic storage-allocation problem: how do we satisfy a request of size <em>n</em> from a list of free holes? (slide 9.16)</p>
 <p>The choice matters. A poor choice leaves many holes that are each too small to use, even when plenty of memory is free in total.</p>`,
@@ -35,7 +35,7 @@ const DOCS_CONTENT = {
 <p>Fast, because it can stop early. Small leftover holes tend to collect near the start of memory, and later searches have to pass over them.</p>
 <button type="button" class="try-btn" data-try="first"></button>
 <h4 dir="ltr">Next-fit</h4>
-<p>Keeps a cursor at the end of the last allocated block, so searches spread across memory instead of always starting at the bottom. In the memory map, the purple arrow is the cursor.</p>
+<p>Keeps a cursor at the end of the last allocated block, so searches spread across memory instead of always starting at the beginning. In the memory map, the purple arrow is the cursor.</p>
 <button type="button" class="try-btn" data-try="next"></button>
 <h4 dir="ltr">Best-fit</h4>
 <p>Leaves the smallest leftover and saves the big holes for big requests. The leftovers are often too small to use again.</p>
@@ -60,7 +60,7 @@ const DOCS_CONTENT = {
 <p>The slides give two options: reject the process with an error, or place it in a wait queue and check the queue whenever memory is released (slide 9.15). The simulator uses both:</p>
 <ul>
   <li>A request larger than all the memory outside the OS can never fit, so it is <strong>rejected</strong>.</li>
-  <li>Any other request that does not fit <strong>waits</strong> in the queue and counts as a failed request.</li>
+  <li>Any other request that does not fit <strong>waits</strong> in the queue, and its search counts as a failed search.</li>
 </ul>
 <p>The queue is <strong>strict FIFO</strong> (first in, first out). Only the process at the head may enter memory. If it still does not fit, everyone behind it waits too, even a process that would fit. A new request that arrives while others are waiting joins the back of the queue without searching.</p>`,
     },
@@ -82,7 +82,7 @@ const DOCS_CONTENT = {
       id: 'compaction',
       title: 'Compaction',
       html: `
-<p>Compaction shuffles memory so that all free memory forms one large block (slide 9.21). The simplest method moves every process toward one end of memory, so all the holes move to the other end. The simulator moves processes down, next to the OS.</p>
+<p>Compaction rearranges memory so that all free memory forms one large block (slide 9.21). The simplest method moves every process toward one end of memory, so all the holes move to the other end. The simulator packs processes together next to the OS, at the start of memory.</p>
 <ul>
   <li>It is only possible when relocation is <strong>dynamic</strong>, done at execution time. Moving a process then only needs its base register updated.</li>
   <li>With <strong>static</strong> relocation, done at assembly or load time, compaction cannot be done.</li>
@@ -98,7 +98,7 @@ const DOCS_CONTENT = {
   <li><strong>Slide 9.18's "First fit" answer is Next-fit.</strong> The slide places the 14K block in the 20K hole, right after the last allocated block. True First-fit starts at the top of memory and takes the earlier 16K hole. The simulator has both algorithms, so you can see the difference. Next-fit is not one of the three algorithms the slides list.</li>
   <li><strong>Part of the example is ours.</strong> The slide gives only the six hole sizes. The process sizes, the 10K OS and the 135K total are our own choices, so the example adds up.</li>
   <li><strong>External fragmentation is a number.</strong> The slides define it in words. We measure it as a percentage of free memory (see Fragmentation).</li>
-  <li><strong>The wait queue is strict FIFO.</strong> The slides only say the OS checks the queue when memory is released. We chose strict FIFO: nobody passes the head. As a side effect, in comparison mode the failed-request count is often the same for every algorithm, so compare external fragmentation instead.</li>
+  <li><strong>The wait queue is strict FIFO.</strong> The slides only say the OS checks the queue when memory is released. We chose strict FIFO: nobody passes the head. As a side effect, in comparison mode the failed-search count is often the same for every algorithm, so compare external fragmentation instead.</li>
   <li><strong>Internal fragmentation comes from an allocation unit.</strong> The slides say allocated memory may be slightly larger than requested. We model the reason as rounding every request up to a unit you choose.</li>
   <li><strong>The 50-percent rule is a live ratio.</strong> The rule is a long-run result for First-fit; the holes : processes ratio is only a rough live view of it.</li>
   <li><strong>Compaction is instant.</strong> The slides warn that it is expensive. The simulator does not model the cost of copying.</li>
@@ -118,15 +118,18 @@ const DOCS_CONTENT = {
     <tr><td dir="ltr">Hole</td><td dir="rtl" lang="ar">فجوة</td></tr>
     <tr><td dir="ltr">Partition</td><td dir="rtl" lang="ar">قسم من الذاكرة</td></tr>
     <tr><td dir="ltr">Process</td><td dir="rtl" lang="ar">عملية</td></tr>
+    <tr><td dir="ltr">Request / free</td><td dir="rtl" lang="ar">طلب / تحرير</td></tr>
+    <tr><td dir="ltr">Workload</td><td dir="rtl" lang="ar">سيناريو</td></tr>
+    <tr><td dir="ltr">Seed</td><td dir="rtl" lang="ar">البذرة</td></tr>
     <tr><td dir="ltr">First-fit / Next-fit</td><td dir="rtl" lang="ar">الملاءمة الأولى / الملاءمة التالية</td></tr>
     <tr><td dir="ltr">Best-fit / Worst-fit</td><td dir="rtl" lang="ar">الملاءمة الفُضلى / الملاءمة الأسوأ</td></tr>
-    <tr><td dir="ltr">External fragmentation</td><td dir="rtl" lang="ar">التجزئة الخارجية</td></tr>
-    <tr><td dir="ltr">Internal fragmentation</td><td dir="rtl" lang="ar">التجزئة الداخلية</td></tr>
+    <tr><td dir="ltr">External fragmentation</td><td dir="rtl" lang="ar">التفتّت الخارجي</td></tr>
+    <tr><td dir="ltr">Internal fragmentation</td><td dir="rtl" lang="ar">التفتّت الداخلي</td></tr>
     <tr><td dir="ltr">Merging holes (coalescing)</td><td dir="rtl" lang="ar">دمج الفجوات</td></tr>
-    <tr><td dir="ltr">Compaction</td><td dir="rtl" lang="ar">ضغط الذاكرة</td></tr>
+    <tr><td dir="ltr">Compaction</td><td dir="rtl" lang="ar">رصّ الذاكرة</td></tr>
     <tr><td dir="ltr">Wait queue</td><td dir="rtl" lang="ar">طابور الانتظار</td></tr>
     <tr><td dir="ltr">Allocation unit</td><td dir="rtl" lang="ar">وحدة التخصيص</td></tr>
-    <tr><td dir="ltr">Relocation / base register</td><td dir="rtl" lang="ar">إعادة التموضع / سجل الأساس</td></tr>
+    <tr><td dir="ltr">Relocation / base register</td><td dir="rtl" lang="ar">إعادة التموضع / مسجّل الأساس</td></tr>
   </tbody>
 </table></div>`,
     },
@@ -137,104 +140,104 @@ const DOCS_CONTENT = {
       id: 'problem',
       title: 'المسألة',
       html: `
-<p>الذاكرة الرئيسية نطاق طويل واحد من العناوين. يحتفظ نظام التشغيل بالجزء الأدنى منها لنفسه، وتتقاسم عمليات المستخدم الباقي. في <strong>التخصيص المتجاور</strong> (Contiguous allocation) تحصل كل عملية على كتلة واحدة من عناوين متتالية.</p>
-<p>تصل العمليات وتنتهي في أوقات مختلفة، فتتحول الذاكرة الحرة إلى <strong>فجوات</strong> (Holes): كتل حرة بأحجام مختلفة متناثرة بين العمليات. ويحتفظ نظام التشغيل بجدول للأقسام المخصّصة وللفجوات (الشريحة 9.15).</p>
-<p class="docs-key">مسألة التخصيص الديناميكي للذاكرة: كيف نلبّي طلبًا بحجم <em>n</em> من قائمة الفجوات الحرة؟ (الشريحة 9.16)</p>
-<p>الاختيار مهم: الاختيار السيئ يترك فجوات كثيرة كلٌّ منها أصغر من أن يُستفاد منه، حتى لو كانت الذاكرة الحرة كبيرة في مجموعها.</p>`,
+<p>الذاكرة الرئيسية عبارة عن شريط طويل من العناوين. نظام التشغيل ياخذ أول جزء منه لنفسه، والباقي تتقاسمه عمليات المستخدم. في <strong>التخصيص المتجاور</strong> (Contiguous allocation) كل عملية تاخذ قطعة وحدة من عناوين ورا بعض.</p>
+<p>العمليات تجي وتخلص في أوقات مختلفة، فالذاكرة الفاضية تتحول لـ<strong>فجوات</strong> (Holes): قطع فاضية بأحجام مختلفة متفرّقة بين العمليات. ونظام التشغيل يحتفظ بجدول فيه الأقسام المحجوزة والفجوات (الشريحة 9.15).</p>
+<p class="docs-key">مسألة التخصيص الديناميكي: عندك طلب بحجم <em>n</em> وقائمة فجوات فاضية، أي فجوة تعطيه؟ (الشريحة 9.16)</p>
+<p>الاختيار يفرق: الاختيار الغلط يخلّي عندك فجوات كثيرة، كل وحدة منها أصغر من إنها تنفع لشي، حتى لو مجموع الذاكرة الفاضية كبير.</p>`,
     },
     {
       id: 'algorithms',
-      title: 'خوارزميات الوضع الأربع',
+      title: 'الخوارزميات الأربع',
       html: `
-<p>تفحص كل خوارزمية الفجوات وتختار واحدة منها. تأخذ العملية بداية تلك الفجوة، ويبقى ما تبقّى منها فجوةً أصغر.</p>
+<p>كل خوارزمية تمرّ على الفجوات وتختار وحدة منها. العملية تاخذ بداية الفجوة، واللي يتبقى منها يصير فجوة أصغر.</p>
 <div class="docs-table-wrap"><table class="docs-table">
-  <thead><tr><th>الخوارزمية</th><th>الفجوة التي تأخذها</th><th>البحث</th><th>الشريحة 9.18، طلب 14K</th></tr></thead>
+  <thead><tr><th>الخوارزمية</th><th>الفجوة اللي تاخذها</th><th>البحث</th><th>الشريحة 9.18، طلب 14K</th></tr></thead>
   <tbody>
-    <tr><th dir="ltr">First-fit</th><td>أول فجوة كبيرة بما يكفي، بدءًا من بداية الذاكرة</td><td>يتوقف عند أول فجوة مناسبة</td><td>الفجوة 16K عند 24K، يتبقى 2K</td></tr>
-    <tr><th dir="ltr">Next-fit</th><td>مثل First-fit، لكنها تبدأ من حيث انتهى آخر تخصيص ثم تلتفّ إلى البداية</td><td>يتوقف عند أول فجوة مناسبة</td><td>الفجوة 20K عند 68K، يتبقى 6K</td></tr>
-    <tr><th dir="ltr">Best-fit</th><td>أصغر فجوة كبيرة بما يكفي</td><td>يفحص كل الفجوات، إلا إذا كانت مرتّبة حسب الحجم</td><td>الفجوة 16K عند 24K، يتبقى 2K</td></tr>
-    <tr><th dir="ltr">Worst-fit</th><td>أكبر فجوة</td><td>يفحص كل الفجوات</td><td>الفجوة 29K عند 106K، يتبقى 15K</td></tr>
+    <tr><th dir="ltr">First-fit</th><td>أول فجوة تكفي، من بداية الذاكرة</td><td>توقف عند أول فجوة تكفي</td><td>الفجوة 16K عند 24K، يتبقى 2K</td></tr>
+    <tr><th dir="ltr">Next-fit</th><td>مثل First-fit، بس تبدأ من مكان آخر تخصيص، ولو وصلت للنهاية ترجع للبداية</td><td>توقف عند أول فجوة تكفي</td><td>الفجوة 20K عند 68K، يتبقى 6K</td></tr>
+    <tr><th dir="ltr">Best-fit</th><td>أصغر فجوة تكفي</td><td>تمرّ على كل الفجوات، إلا لو كانت مرتّبة بالحجم</td><td>الفجوة 16K عند 24K، يتبقى 2K</td></tr>
+    <tr><th dir="ltr">Worst-fit</th><td>أكبر فجوة</td><td>تمرّ على كل الفجوات</td><td>الفجوة 29K عند 106K، يتبقى 15K</td></tr>
   </tbody>
 </table></div>
 <h4 dir="ltr">First-fit</h4>
-<p>سريعة لأنها تستطيع التوقف مبكرًا. تتجمّع الفجوات الصغيرة المتبقية قرب بداية الذاكرة، وعلى عمليات البحث اللاحقة أن تتجاوزها.</p>
+<p>سريعة لأنها تقدر توقف بدري. بس الفجوات الصغيرة اللي تتبقى تتجمّع عند بداية الذاكرة، وكل بحث بعدها لازم يمرّ عليها.</p>
 <button type="button" class="try-btn" data-try="first"></button>
 <h4 dir="ltr">Next-fit</h4>
-<p>تحتفظ بمؤشر عند نهاية آخر كتلة خُصّصت، فتتوزع عمليات البحث على الذاكرة بدل أن تبدأ دائمًا من الأسفل. في خريطة الذاكرة، السهم البنفسجي هو المؤشر.</p>
+<p>تحفظ مؤشر عند نهاية آخر قطعة انحجزت، فالبحث يتوزّع على الذاكرة كلها بدل ما يبدأ كل مرة من البداية. في خريطة الذاكرة، المؤشر هو السهم البنفسجي.</p>
 <button type="button" class="try-btn" data-try="next"></button>
 <h4 dir="ltr">Best-fit</h4>
-<p>تترك أصغر مساحة متبقية وتحفظ الفجوات الكبيرة للطلبات الكبيرة، لكن المساحات المتبقية كثيرًا ما تكون أصغر من أن تُستخدم مجددًا.</p>
+<p>تخلّي أقل مساحة متبقية وتحفظ الفجوات الكبيرة للطلبات الكبيرة، بس اللي يتبقى غالبًا يكون صغير لدرجة إنه ما ينفع لشي.</p>
 <button type="button" class="try-btn" data-try="best"></button>
 <h4 dir="ltr">Worst-fit</h4>
-<p>تترك أكبر مساحة متبقية على أمل أن تبقى مفيدة، لكنها عمليًا تفتّت الفجوات الكبيرة التي تحتاجها الطلبات الكبيرة.</p>
+<p>تخلّي أكبر مساحة متبقية على أمل إنها تنفع بعدين، بس على أرض الواقع تكسّر الفجوات الكبيرة اللي تحتاجها الطلبات الكبيرة.</p>
 <button type="button" class="try-btn" data-try="worst"></button>
-<p class="docs-note">تخلص الشرائح إلى أن First-fit وBest-fit أفضل من Worst-fit في السرعة وفي استغلال الذاكرة (الشريحة 9.16).</p>`,
+<p class="docs-note">خلاصة الشرائح: First-fit وBest-fit أحسن من Worst-fit في السرعة وفي استغلال الذاكرة (الشريحة 9.16).</p>`,
     },
     {
       id: 'freeing',
       title: 'التحرير ودمج الفجوات',
       html: `
-<p>عندما تنتهي عملية تصبح كتلتها فجوة. وإذا كانت الكتلة التي فوقها أو تحتها مباشرة فجوةً أيضًا، تُدمجان في فجوة واحدة أكبر: الأقسام الحرة المتجاورة تُضمّ معًا (الشريحة 9.15).</p>
-<p>لولا الدمج لامتلأت الذاكرة بفجوات صغيرة متجاورة تتسع لطلب ما مجتمعةً، لكن لا تتسع له كل واحدة منها وحدها.</p>
-<p class="docs-example"><strong>مثال.</strong> في مثال الشريحة 9.18، تحرير P2 (10K عند 40K) يدمج الفجوة 16K التي فوقها والفجوة 12K التي تحتها في فجوة واحدة بحجم 38K عند 24K.</p>`,
+<p>لما تخلص عملية، مكانها يصير فجوة. ولو القطعة اللي فوقها أو تحتها على طول فجوة بعد، يندمجون في فجوة وحدة أكبر: الأقسام الفاضية اللي جنب بعض تنضم لبعض (الشريحة 9.15).</p>
+<p>لو ما فيه دمج، الذاكرة بتمتلي فجوات صغيرة جنب بعض، مجموعها يكفي الطلب بس ولا وحدة فيها تكفيه لحالها.</p>
+<p class="docs-example"><strong>مثال.</strong> في مثال الشريحة 9.18، لو حرّرت P2 (10K عند 40K) تندمج الفجوة 16K اللي فوقها والفجوة 12K اللي تحتها، وتطلع فجوة وحدة حجمها 38K عند 24K.</p>`,
     },
     {
       id: 'waiting',
-      title: 'عندما لا توجد فجوة كافية',
+      title: 'لما ما فيه فجوة تكفي',
       html: `
-<p>تذكر الشرائح خيارين: رفض العملية مع رسالة خطأ، أو وضعها في طابور انتظار وفحص الطابور كلما حُرّرت ذاكرة (الشريحة 9.15). يستخدم المحاكي الخيارين معًا:</p>
+<p>الشرائح تذكر حلّين: ترفض العملية برسالة خطأ، أو تحطها في طابور انتظار وتشيك على الطابور كل ما تحرّرت ذاكرة (الشريحة 9.15). المحاكي يستخدم الحلّين:</p>
 <ul>
-  <li>الطلب الأكبر من كل الذاكرة خارج نظام التشغيل لا يمكن أن يتسع أبدًا، لذا <strong>يُرفض</strong>.</li>
-  <li>أي طلب آخر لا يتسع الآن <strong>ينتظر</strong> في الطابور ويُحسب طلبًا متعثّرًا.</li>
+  <li>الطلب اللي أكبر من كل الذاكرة اللي برّا نظام التشغيل مستحيل يتسع، فـ<strong>ينرفض</strong>.</li>
+  <li>أي طلب ثاني ما يتسع الحين <strong>ينتظر</strong> في الطابور، وينحسب من «الطلبات اللي ما لقت مكان».</li>
 </ul>
-<p>الطابور <strong>FIFO صارم</strong> (الأول دخولًا هو الأول خروجًا). لا تدخل الذاكرة إلا العملية التي في مقدمة الطابور. فإن بقيت لا تتسع، انتظر كل من خلفها أيضًا، حتى العملية التي كانت ستتسع. والطلب الجديد الذي يصل أثناء وجود منتظرين ينضم إلى آخر الطابور دون بحث.</p>`,
+<p>الطابور <strong>بالدور (FIFO)</strong>: اللي جا أول يدخل أول. ما يدخل الذاكرة إلا اللي في أول الطابور، ولو هو للحين ما يتسع، كل اللي وراه ينتظرون معه، حتى لو فيه وحدة منهم كانت بتتسع. وأي طلب جديد يجي والطابور فيه أحد، يروح آخر الطابور على طول بدون بحث.</p>`,
     },
     {
       id: 'fragmentation',
-      title: 'التجزئة',
+      title: 'التفتّت',
       html: `
-<h4>التجزئة الخارجية (External fragmentation)</h4>
-<p>توجد ذاكرة حرة تكفي الطلب في مجموعها، لكنها غير متجاورة: موزّعة على عدة فجوات (الشريحة 9.19).</p>
+<h4>التفتّت الخارجي (External fragmentation)</h4>
+<p>الذاكرة الفاضية مجموعها يكفي الطلب، بس مو متصلة: مقسّمة على كذا فجوة (الشريحة 9.19).</p>
 <p class="docs-formula" dir="ltr">external fragmentation = (free − largest hole) ÷ free × 100%</p>
-<p>أي: (الذاكرة الحرة − أكبر فجوة) ÷ الذاكرة الحرة. القيمة 0% تعني أن كل الذاكرة الحرة فجوة واحدة، وكلما ارتفعت النسبة زادت الذاكرة الحرة الموجودة في فجوات أصغر من أن تتسع لطلب كبير.</p>
-<p class="docs-example"><strong>مثال.</strong> في حالة الشريحة 9.18 توجد 89K حرة في 6 فجوات، أكبرها 29K: ‎(89 − 29) ÷ 89 = 67%‎. طلب بحجم 30K سيضطر إلى الانتظار رغم وجود 89K حرة.</p>
-<h4>التجزئة الداخلية (Internal fragmentation)</h4>
-<p>تحصل العملية على ذاكرة أكبر قليلًا مما طلبت، فتضيع المساحة الزائدة داخل كتلتها (الشريحة 9.19). في المحاكي تأتي من وحدة التخصيص: مع وحدة 4K يأخذ طلب 13K مساحة 16K، فتكون 3K تجزئة داخلية.</p>
+<p>يعني: (الذاكرة الفاضية − أكبر فجوة) ÷ الذاكرة الفاضية. لو النسبة 0% فكل الذاكرة الفاضية فجوة وحدة، وكل ما زادت النسبة زاد الجزء الفاضي اللي في فجوات أصغر من إنها تكفي طلب كبير.</p>
+<p class="docs-example"><strong>مثال.</strong> في حالة الشريحة 9.18 فيه 89K فاضية في 6 فجوات، أكبرها 29K: ‎(89 − 29) ÷ 89 = 67%‎. يعني طلب حجمه 30K بيضطر ينتظر، مع إن فيه 89K فاضية.</p>
+<h4>التفتّت الداخلي (Internal fragmentation)</h4>
+<p>العملية تاخذ ذاكرة أكثر شوي من اللي طلبته، والزيادة تضيع داخل قطعتها (الشريحة 9.19). في المحاكي هذا يجي من وحدة التخصيص: مع وحدة 4K، الطلب 13K ياخذ 16K، فيضيع 3K تفتّت داخلي.</p>
 <h4>قاعدة الـ 50% (50-percent rule)</h4>
-<p>يُظهر تحليل First-fit أنه مع N كتلة مخصّصة تضيع نحو ‎0.5 N‎ كتلة أخرى بسبب التجزئة، أي قد يصبح ما يصل إلى ثلث الذاكرة غير قابل للاستخدام (الشريحة 9.19). يعرض المحاكي نسبة الفجوات : العمليات، ويمكنك مقارنتها بـ 0.5 بعد عبء عمل عشوائي طويل.</p>`,
+<p>تحليل First-fit يبيّن إن لو عندك N قطعة محجوزة، يضيع تقريبًا ‎0.5 N‎ قطعة ثانية بسبب التفتّت، يعني ممكن يصير لحد ثلث الذاكرة ما ينفع (الشريحة 9.19). المحاكي يعرض نسبة الفجوات : العمليات، وتقدر تقارنها بـ 0.5 بعد سيناريو عشوائي طويل.</p>`,
     },
     {
       id: 'compaction',
-      title: 'ضغط الذاكرة',
+      title: 'رصّ الذاكرة',
       html: `
-<p>ضغط الذاكرة (Compaction) يعيد ترتيب محتواها لتصبح كل الذاكرة الحرة كتلة واحدة كبيرة (الشريحة 9.21). أبسط طريقة تنقل كل العمليات نحو أحد طرفي الذاكرة، فتنتقل كل الفجوات إلى الطرف الآخر. ينقل المحاكي العمليات إلى الأسفل بجوار نظام التشغيل.</p>
+<p>رصّ الذاكرة (Compaction) يعيد ترتيب محتواها عشان تصير كل الذاكرة الفاضية قطعة وحدة كبيرة (الشريحة 9.21). أبسط طريقة: تنقل كل العمليات لطرف من الذاكرة، فتروح كل الفجوات للطرف الثاني. المحاكي يجمع العمليات جنب نظام التشغيل، عند بداية الذاكرة.</p>
 <ul>
-  <li>لا يمكن إلا إذا كانت إعادة التموضع (Relocation) <strong>ديناميكية</strong> تتم وقت التنفيذ؛ عندها يكفي نقل العملية وتحديث سجل الأساس (Base register).</li>
-  <li>إذا كانت إعادة التموضع <strong>ثابتة</strong> تتم وقت التجميع أو التحميل، فلا يمكن الضغط.</li>
-  <li>قد يكون مكلفًا، لأن كل عملية تُنقل يجب نسخها.</li>
+  <li>ما ينفع إلا لو إعادة التموضع (Relocation) <strong>ديناميكية</strong> وتصير وقت التشغيل؛ ساعتها يكفي تنقل العملية وتحدّث مسجّل الأساس (Base register).</li>
+  <li>لو إعادة التموضع <strong>ثابتة</strong> وتصير وقت الترجمة أو التحميل، فالرصّ ما ينفع.</li>
+  <li>ممكن يكون مكلف، لأن كل عملية تنتقل لازم تنتسخ.</li>
 </ul>
-<p>الحل الآخر للتجزئة الخارجية هو السماح للعملية باستخدام ذاكرة غير متجاورة، وهذا هو التقسيم إلى صفحات (Paging) الذي يأتي لاحقًا في الفصل.</p>`,
+<p>الحل الثاني للتفتّت الخارجي إنك تسمح للعملية تستخدم ذاكرة مو متصلة، وهذا هو تقسيم الذاكرة لصفحات (Paging) اللي يجي بعدين في الفصل.</p>`,
     },
     {
       id: 'differences',
-      title: 'ما يختلف فيه المحاكي عن الشرائح',
+      title: 'وين يختلف المحاكي عن الشرائح',
       html: `
 <ol class="docs-diff">
-  <li><strong>إجابة «First fit» في الشريحة 9.18 هي في الحقيقة Next-fit.</strong> تضع الشريحة الكتلة 14K في الفجوة 20K، بعد آخر كتلة خُصّصت مباشرة. أما First-fit الحقيقية فتبدأ من أعلى الذاكرة وتأخذ الفجوة 16K التي تسبقها. في المحاكي الخوارزميتان معًا، لترى الفرق بنفسك. وليست Next-fit من الخوارزميات الثلاث التي تذكرها الشرائح.</li>
-  <li><strong>جزء من المثال من عندنا.</strong> لا تعطي الشريحة إلا أحجام الفجوات الست. أما أحجام العمليات ونظام التشغيل 10K والإجمالي 135K فاخترناها نحن ليكتمل المثال.</li>
-  <li><strong>التجزئة الخارجية رقم.</strong> تعرّفها الشرائح بالكلمات، ونحن نقيسها نسبةً مئوية من الذاكرة الحرة (انظر «التجزئة»).</li>
-  <li><strong>طابور الانتظار FIFO صارم.</strong> تقول الشرائح فقط إن نظام التشغيل يفحص الطابور عند تحرير الذاكرة. اخترنا FIFO الصارم: لا أحد يتجاوز المقدمة. ومن آثاره أن عدد الطلبات المتعثّرة في وضع المقارنة كثيرًا ما يتساوى بين الخوارزميات، فقارن التجزئة الخارجية بدلًا منه.</li>
-  <li><strong>التجزئة الداخلية تأتي من وحدة التخصيص.</strong> تقول الشرائح إن الذاكرة المخصّصة قد تكون أكبر قليلًا من المطلوب، ونحن نمثّل السبب بتقريب كل طلب إلى الأعلى حسب وحدة تختارها.</li>
-  <li><strong>قاعدة الـ 50% نسبة حيّة.</strong> القاعدة نتيجة طويلة المدى لـ First-fit، ونسبة الفجوات : العمليات مجرد نظرة تقريبية حيّة إليها.</li>
-  <li><strong>الضغط فوري.</strong> تحذّر الشرائح من أنه مكلف، والمحاكي لا يمثّل كلفة النسخ.</li>
-  <li><strong>عند التعادل يُختار العنوان الأدنى.</strong> إذا وجدت Best-fit أو Worst-fit فجوتين بالحجم نفسه، تأخذ أولاهما.</li>
-  <li><strong>قواعد مؤشر Next-fit.</strong> بعد كل تخصيص ينتقل المؤشر إلى نهاية الكتلة الجديدة، وبعد الضغط إلى نهاية آخر عملية. وإذا نتج عن الدمج فجوة تحتوي المؤشر، فإنها تُفحص أولًا.</li>
-  <li><strong>لا يُرفض إلا المستحيل.</strong> لا يُرفض الطلب إلا إذا كان أكبر من كل الذاكرة خارج نظام التشغيل؛ وكل طلب آخر لا يتسع ينتظر.</li>
+  <li><strong>جواب «First fit» في الشريحة 9.18 هو في الحقيقة Next-fit.</strong> الشريحة تحط القطعة 14K في الفجوة 20K، اللي بعد آخر قطعة انحجزت على طول. بينما First-fit الحقيقية تبدأ من أول الذاكرة وتاخذ الفجوة 16K اللي قبلها. في المحاكي تلاقي الخوارزميتين، عشان تشوف الفرق بنفسك. وعلى فكرة، Next-fit مو من الخوارزميات الثلاث اللي تذكرها الشرائح.</li>
+  <li><strong>جزء من المثال من عندنا.</strong> الشريحة تعطي بس أحجام الفجوات الست. أما أحجام العمليات، ونظام التشغيل 10K، والحجم الكلي 135K، فاخترناها عشان يكتمل المثال.</li>
+  <li><strong>التفتّت الخارجي رقم.</strong> الشرائح تعرّفه بالكلام، وإحنا نقيسه كنسبة مئوية من الذاكرة الفاضية (شوف «التفتّت»).</li>
+  <li><strong>الطابور بالدور (FIFO) وبدون استثناء.</strong> الشرائح تقول بس إن نظام التشغيل يشيك على الطابور لما تتحرّر ذاكرة. إحنا اخترنا إن ما أحد يتخطّى أول الطابور. ومن نتايج هذا إن عدد الطلبات اللي ما لقت مكان كثير يتساوى بين الخوارزميات في المقارنة، فقارن التفتّت الخارجي بداله.</li>
+  <li><strong>التفتّت الداخلي يجي من وحدة التخصيص.</strong> الشرائح تقول إن الذاكرة المحجوزة ممكن تكون أكبر شوي من المطلوب، وإحنا نمثّل السبب بتقريب كل طلب لفوق حسب وحدة تختارها.</li>
+  <li><strong>قاعدة الـ 50% تتحدّث أول بأول.</strong> القاعدة نتيجة على المدى الطويل لـ First-fit، ونسبة الفجوات : العمليات مجرد نظرة تقريبية لها وقت التشغيل.</li>
+  <li><strong>الرصّ فوري.</strong> الشرائح تنبّه إنه مكلف، والمحاكي ما يحسب تكلفة النسخ.</li>
+  <li><strong>عند التعادل ناخذ العنوان الأصغر.</strong> لو Best-fit أو Worst-fit لقت فجوتين بنفس الحجم، تاخذ اللي قبل.</li>
+  <li><strong>قواعد مؤشر Next-fit.</strong> بعد كل تخصيص، المؤشر ينتقل لنهاية القطعة الجديدة، وبعد الرصّ لنهاية آخر عملية. ولو الدمج طلّع فجوة فيها المؤشر، تنفحص هي أول.</li>
+  <li><strong>ما ينرفض إلا المستحيل.</strong> الطلب ما ينرفض إلا لو كان أكبر من كل الذاكرة اللي برّا نظام التشغيل؛ وأي طلب ثاني ما يتسع ينتظر.</li>
 </ol>`,
     },
     {
       id: 'glossary',
-      title: 'مسرد المصطلحات (English ↔ العربية)',
+      title: 'قاموس المصطلحات (English ↔ العربية)',
       html: `
 <div class="docs-table-wrap"><table class="docs-table docs-glossary">
   <thead><tr><th>English</th><th>العربية</th></tr></thead>
@@ -243,15 +246,18 @@ const DOCS_CONTENT = {
     <tr><td dir="ltr">Hole</td><td>فجوة</td></tr>
     <tr><td dir="ltr">Partition</td><td>قسم من الذاكرة</td></tr>
     <tr><td dir="ltr">Process</td><td>عملية</td></tr>
+    <tr><td dir="ltr">Request / free</td><td>طلب / تحرير</td></tr>
+    <tr><td dir="ltr">Workload</td><td>سيناريو (سلسلة طلبات وتحريرات)</td></tr>
+    <tr><td dir="ltr">Seed</td><td>البذرة: رقم يحدّد السيناريو العشوائي</td></tr>
     <tr><td dir="ltr">First-fit / Next-fit</td><td>الملاءمة الأولى / الملاءمة التالية</td></tr>
     <tr><td dir="ltr">Best-fit / Worst-fit</td><td>الملاءمة الفُضلى / الملاءمة الأسوأ</td></tr>
-    <tr><td dir="ltr">External fragmentation</td><td>التجزئة الخارجية</td></tr>
-    <tr><td dir="ltr">Internal fragmentation</td><td>التجزئة الداخلية</td></tr>
+    <tr><td dir="ltr">External fragmentation</td><td>التفتّت الخارجي (في بعض الكتب: التجزّؤ أو التشظّي)</td></tr>
+    <tr><td dir="ltr">Internal fragmentation</td><td>التفتّت الداخلي</td></tr>
     <tr><td dir="ltr">Merging holes (coalescing)</td><td>دمج الفجوات</td></tr>
-    <tr><td dir="ltr">Compaction</td><td>ضغط الذاكرة</td></tr>
+    <tr><td dir="ltr">Compaction</td><td>رصّ الذاكرة</td></tr>
     <tr><td dir="ltr">Wait queue</td><td>طابور الانتظار</td></tr>
     <tr><td dir="ltr">Allocation unit</td><td>وحدة التخصيص</td></tr>
-    <tr><td dir="ltr">Relocation / base register</td><td>إعادة التموضع / سجل الأساس</td></tr>
+    <tr><td dir="ltr">Relocation / base register</td><td>إعادة التموضع / مسجّل الأساس</td></tr>
   </tbody>
 </table></div>`,
     },
