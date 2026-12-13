@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dynamic Storage-Allocation Simulator</title>
   <link rel="stylesheet" href="css/style.css" />
+  <!-- Before the body: applies the saved light/dark theme before anything is drawn -->
+  <script src="js/theme.js"></script>
 </head>
 <body>
   <!-- Text marked data-i18n / data-i18n-html is filled from js/i18n.js in the chosen language.
@@ -15,6 +17,7 @@
       <div class="toolbar">
         <button id="guide-btn" type="button" class="secondary-btn" data-i18n="toolbar.guide">Quick guide</button>
         <button id="docs-btn" type="button" class="secondary-btn" aria-controls="docs-panel" aria-expanded="false" data-i18n="toolbar.docs">Learn the concepts</button>
+        <button id="theme-btn" type="button" class="secondary-btn theme-btn" aria-pressed="false">Dark mode</button>
         <button id="lang-btn" type="button" class="lang-btn" data-i18n="toolbar.langOther" data-i18n-aria="toolbar.langAria">العربية</button>
       </div>
     </div>

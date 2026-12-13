@@ -18,6 +18,7 @@ css/style.css                                                                  (
 js/allocator.js       pure logic, defines one global: Allocator                (Member A)
 js/ui.js              drawing, step-through animation, comparison view         (Member B)
 js/main.js            holds the current state, wires buttons to Allocator + UI (Maz)
+js/theme.js           light / dark theme, loaded in <head>; toolbar button       (Maz)
 js/i18n.js            all on-screen text in English and Arabic; the language switch (Maz)
 js/help.js            quick guide tour and side documentation panel             (Maz)
 js/docs-content.js    side documentation text, English and Arabic              (Maz)
@@ -150,6 +151,10 @@ On the slide 9.18 state above, `allocate(state, 'P7', 14, algorithm)`:
 | Event log in plain sentences ("P7 placed in 16K hole, 2K left") | Clarity for the demo |
 | Comparison mode: one seed, four small memory maps side by side, stepped together, plus a final-stats table (external fragmentation %, failed requests, largest hole, holes) | Visual demonstration |
 | Quick guide tour, side documentation (theory and differences from the slides), English / Arabic switch | Clarity for students |
+
+## Colours and themes
+
+Every colour in `css/style.css` is a CSS variable. The light values sit on `:root`, the dark ones on `:root[data-theme="dark"]`. `js/theme.js` is loaded in `<head>` so the saved theme is set before the page is drawn; with no saved choice it follows the system setting. Dark mode uses a blue-grey base (not black), off-white text and softened highlight colours, so the inspected / fits / best-so-far / chosen colours keep their meaning in both themes. Process colours come from a hue per process ID (`--hue`, set in `ui.js`); the theme sets the saturation and lightness.
 
 ## Text and languages
 

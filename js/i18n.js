@@ -22,6 +22,8 @@ const I18N = (() => {
       'toolbar.docs': 'Learn the concepts',
       'toolbar.langOther': 'العربية',
       'toolbar.langAria': 'Switch the page to Arabic',
+      'toolbar.themeDark': '☾ Dark mode',
+      'toolbar.themeLight': '☀ Light mode',
 
       'p1.title': '1. Memory',
       'lbl.total': 'Total (K)',
@@ -221,7 +223,7 @@ const I18N = (() => {
       'tour.7.title': '7. Compare the algorithms',
       'tour.7.body': 'This tab runs one workload under all four algorithms side by side, step by step, and ends with a results table. The default seed, 27, shows clear differences; 38 does too.',
       'tour.8.title': '8. Learn the concepts',
-      'tour.8.body': 'Open this side panel any time for the theory: the problem, how each algorithm works, fragmentation, compaction, and where this simulator differs from the slides. You can switch language and reopen this guide from the same bar.',
+      'tour.8.body': 'Open this side panel any time for the theory: the problem, how each algorithm works, fragmentation, compaction, and where this simulator differs from the slides. From the same bar you can switch between light and dark mode, change the language, and reopen this guide.',
       'tour.9.title': 'Try it now',
       'tour.9.body': 'Press "Load slide 9.18 example", then request 14K once with each algorithm. First-fit and Best-fit take the 16K hole, Next-fit takes 20K and Worst-fit takes 29K.',
 
@@ -241,6 +243,8 @@ const I18N = (() => {
       'toolbar.docs': 'شرح المفاهيم',
       'toolbar.langOther': 'English',
       'toolbar.langAria': 'Switch the page to English',
+      'toolbar.themeDark': '☾ الوضع الداكن',
+      'toolbar.themeLight': '☀ الوضع الفاتح',
 
       'p1.title': '1. الذاكرة',
       'lbl.total': 'الإجمالي (K)',
@@ -437,7 +441,7 @@ const I18N = (() => {
       'tour.7.title': '7. مقارنة الخوارزميات',
       'tour.7.body': 'يشغّل هذا التبويب عبء عمل واحدًا على الخوارزميات الأربع جنبًا إلى جنب، خطوة بخطوة، وينتهي بجدول نتائج. البذرة الافتراضية 27 تُظهر فروقًا واضحة، وكذلك 38.',
       'tour.8.title': '8. شرح المفاهيم',
-      'tour.8.body': 'افتح هذه اللوحة الجانبية متى شئت لقراءة النظرية: المسألة، وطريقة عمل كل خوارزمية، والتجزئة، والضغط، وما يختلف فيه المحاكي عن الشرائح. ومن الشريط نفسه يمكنك تغيير اللغة وإعادة فتح هذا الدليل.',
+      'tour.8.body': 'افتح هذه اللوحة الجانبية متى شئت لقراءة النظرية: المسألة، وطريقة عمل كل خوارزمية، والتجزئة، والضغط، وما يختلف فيه المحاكي عن الشرائح. ومن الشريط نفسه يمكنك التبديل بين الوضع الفاتح والداكن، وتغيير اللغة، وإعادة فتح هذا الدليل.',
       'tour.9.title': 'جرّبها الآن',
       'tour.9.body': 'اضغط «تحميل مثال الشريحة 9.18»، ثم اطلب 14K مرة بكل خوارزمية. تأخذ First-fit وBest-fit الفجوة 16K، وتأخذ Next-fit الفجوة 20K، وتأخذ Worst-fit الفجوة 29K.',
 

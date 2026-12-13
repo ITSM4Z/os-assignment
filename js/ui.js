@@ -22,16 +22,17 @@ const MemoryUI = (() => {
   }
 
   /**
-   * Picks a soft background colour for a process from its ID, so the same process
-   * has the same colour in every memory map (useful in comparison mode).
+   * Picks a hue (0–359) for a process from its ID, so the same process has the same colour
+   * in every memory map (useful in comparison mode). The CSS turns it into a soft colour
+   * that suits the light or dark theme.
    */
-  function colourForPid(pid) {
+  function hueForPid(pid) {
     let hash = 0;
     for (let i = 0; i < pid.length; i++) {
       hash = (hash * 31 + pid.charCodeAt(i)) % 360;
     }
     const hue = (hash * 47) % 360;
-    return 'hsl(' + hue + ', 70%, 86%)';
+    return hue;
   }
 
   /**
@@ -53,7 +54,7 @@ const MemoryUI = (() => {
       blockEl.classList.add('memory-block--hole');
     } else {
       blockEl.classList.add('memory-block--process');
-      blockEl.style.backgroundColor = colourForPid(block.pid);
+      blockEl.style.setProperty('--hue', hueForPid(block.pid));
       blockEl.dataset.pid = block.pid;
       if (block.pid === options.selectedPid) blockEl.classList.add('memory-block--selected');
       if (block.pid === options.flashPid) blockEl.classList.add('memory-block--new');

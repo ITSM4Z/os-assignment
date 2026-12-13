@@ -16,6 +16,8 @@ Open `index.html` in a browser (double-click works; no server or install needed)
 - **Learn the concepts:** a side panel that explains the problem, the four algorithms, freeing and merging,
   fragmentation, compaction, and where this simulator differs from the slides, with an English–Arabic glossary.
   Each algorithm has a *Try it* button that runs the slide 9.18 example with it.
+- **Dark mode / Light mode:** a dark theme with a soft blue-grey base. It follows the system setting until you pick one,
+  and remembers your choice.
 - **العربية / English:** switches every label, message and the side panel between English and Arabic
   (right-to-left). The choice is remembered. Algorithm names and sizes stay in English, as in the slides.
 
@@ -37,6 +39,7 @@ Open `index.html` in a browser (double-click works; no server or install needed)
 | `js/allocator.js` | Pure allocation logic (the global `Allocator`) | Member A |
 | `js/ui.js` | Drawing: memory map, step-through, tables, comparison view (the global `MemoryUI`) | Member B |
 | `js/main.js` | Holds the current state and wires the controls to `Allocator` and `MemoryUI` | Maz |
+| `js/theme.js` | Light / dark mode: applies the saved or system theme and wires the toolbar button | Maz |
 | `js/i18n.js` | Every on-screen string in English and Arabic, and the language switch (the global `I18N`) | Maz |
 | `js/help.js` | Quick guide tour and the side documentation panel (the global `Help`) | Maz |
 | `js/docs-content.js` | Text of the side documentation, in English and Arabic | Maz |

@@ -683,6 +683,7 @@
       I18N.setLang(I18N.getLang() === 'ar' ? 'en' : 'ar');
     });
     I18N.onChange(onLanguageChange);
+    Theme.init($('theme-btn'));
 
     // "Try it" buttons in the side documentation ask for a ready-made slide 9.18 request.
     document.addEventListener('sim:try-algorithm', (e) => tryAlgorithm(e.detail.algorithm));
